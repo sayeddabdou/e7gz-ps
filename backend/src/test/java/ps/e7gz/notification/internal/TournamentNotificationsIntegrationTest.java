@@ -153,6 +153,72 @@ class TournamentNotificationsIntegrationTest extends IntegrationTest {
         assertThat(count(tournament.venueId(), tournament.tournamentId(), "TOURNAMENT_CANCELLED")).isZero();
     }
 
+    /**
+     * Final review m1: a Creator whose account was deleted (anonymised, FR-ACC-10) is not told, as a participant
+     * INELIGIBLE / ACCOUNT_DELETED is not; the players still are.
+     */
+    @Test
+    void aDeletedCreatorIsNotTold() {
+        Hosted tournament = flows.playerRequest(Duration.ofHours(3));
+        flows.approve(tournament);
+        UUID player = flows.joinNew(tournament.tournamentId(), 1).getFirst();
+        drain();
+        TournamentFlows.anonymise(tournament.creatorId());
+        flows.cancelByVenue(tournament);
+        drain();
+
+        assertThat(count(tournament.creatorId(), tournament.tournamentId(), "TOURNAMENT_CANCELLED")).isZero();
+        assertThat(count(player, tournament.tournamentId(), "TOURNAMENT_CANCELLED")).isOne();
+    }
+
+    /**
+     * Spec v5 sections 37.12 and 52.2 (E7-94's cascade, end to end): an ACTIVE Tournament losing one of its two rooms
+     * tells every player Resource Availability Changed and the Venue nothing; losing the last one tells the players No
+     * Operational Resources, the Venue Tournament Cancelled, and raises one Auto Cancelled admin alert.
+     */
+    @Test
+    void aLostRoomTellsThePlayersAndTheLastOneCancelsWithNoOperationalResources() {
+        Hosted tournament = flows.venueHosted(Duration.ofMinutes(125));
+        List<UUID> players = flows.joinNew(tournament.tournamentId(), 8);
+        flows.start(tournament.tournamentId());
+        drain();
+
+        flows.loseRoomToOwnerReview(tournament.tournamentId(), tournament.rooms().get(0));
+        drain();
+        for (UUID player : players) {
+            assertThat(count(player, tournament.tournamentId(), "TOURNAMENT_RESOURCE_AVAILABILITY_CHANGED")).isOne();
+        }
+        assertThat(count(tournament.venueId(), tournament.tournamentId(), "TOURNAMENT_CANCELLED")).isZero();
+
+        flows.loseRoomToOwnerReview(tournament.tournamentId(), tournament.rooms().get(1));
+        drain();
+        for (UUID player : players) {
+            assertThat(count(player, tournament.tournamentId(), "TOURNAMENT_CANCELLED_NO_OPERATIONAL_RESOURCES"))
+                    .isOne();
+        }
+        assertThat(count(tournament.venueId(), tournament.tournamentId(), "TOURNAMENT_CANCELLED")).isOne();
+        assertThat(db.sql("""
+                        SELECT count(*) FROM admin.admin_alert
+                         WHERE kind = 'TOURNAMENT_AUTO_CANCELLED' AND subject_id = :t""")
+                .param("t", tournament.tournamentId()).query(Long.class).single()).isOne();
+    }
+
+    /** An operational cascade before the start (Spec v5 section 37.12): a plain cancellation for players and Venue. */
+    @Test
+    void aRoomLostBeforeTheStartCancelsForThePlayersAndTheVenue() {
+        Hosted tournament = flows.venueHosted(Duration.ofHours(3));
+        List<UUID> players = flows.joinNew(tournament.tournamentId(), 2);
+        flows.loseRoomToOwnerReview(tournament.tournamentId(), tournament.rooms().get(0));
+        drain();
+
+        for (UUID player : players) {
+            assertThat(count(player, tournament.tournamentId(), "TOURNAMENT_CANCELLED")).isOne();
+        }
+        assertThat(count(tournament.venueId(), tournament.tournamentId(), "TOURNAMENT_CANCELLED")).isOne();
+        assertThat(count(players.get(0), tournament.tournamentId(), "TOURNAMENT_CANCELLED_NO_OPERATIONAL_RESOURCES"))
+                .isZero();
+    }
+
     // ------------------------------------------------------------------------------------------------ helpers
 
     void drain() {

@@ -12,8 +12,9 @@ import ps.e7gz.messaging.api.IntegrationEvents;
 import ps.e7gz.messaging.api.NewOutboxEvent;
 
 /**
- * The Player Creator's events about a request's outcome (E7-92; {@link IntegrationEvents#TOURNAMENT_APPROVED}): one per
- * transition, in the transition's own command, so its correlation ID is the history row's. The payload carries what
+ * A Tournament's lifecycle events (E7-92; {@link IntegrationEvents#TOURNAMENT_APPROVED}): the Player Creator's answers,
+ * and since E7-89 every Tournament's cancellation, a Join and the checkpoint's confirmation. One per transition, in the
+ * transition's own command, so its correlation ID is the history row's. The payload carries what
  * {@code tournament.assert_rejection_notification_outbox} checks on a rejection - recipient, actor and history
  * sequence - and the same for the other outcomes, so E7-89 reads one shape. Never any text: E7-89 maps the event and
  * its reason to a notification code (Spec section 52).

@@ -395,12 +395,12 @@ public final class IntegrationEvents {
     public static final String TOURNAMENT_REJECTED = "TournamentRejected";
 
     /**
-     * See {@link #TOURNAMENT_APPROVED}: a Player-hosted Tournament CANCELLED with its {@code terminalReason} and the
-     * actor who cancelled it - VENUE_DID_NOT_APPROVE_TOURNAMENT_IN_TIME (T7) and VENUE_ACCOUNT_DISABLED (E7-92);
-     * MINIMUM_PARTICIPANTS_NOT_REACHED or a condition in force at the checkpoint or the start, CREATOR_CANCELLED,
-     * VENUE_CANCELLED, TOURNAMENT_OPERATIONAL_TERMINATION and ADMIN_CANCELLED (E7-93); by SYSTEM, the resource,
-     * emergency and Owner Review reasons of the operational cascades and CREATOR_VERIFIED_STATUS_REVOKED (E7-94). The
-     * participants' own notifications are E7-89's.
+     * See {@link #TOURNAMENT_APPROVED}: a Tournament CANCELLED (Player-hosted only until E7-89) with its
+     * {@code terminalReason} and the actor who cancelled it - VENUE_DID_NOT_APPROVE_TOURNAMENT_IN_TIME (T7) and
+     * VENUE_ACCOUNT_DISABLED (E7-92); MINIMUM_PARTICIPANTS_NOT_REACHED or a condition in force at the checkpoint or the
+     * start, CREATOR_CANCELLED, VENUE_CANCELLED, TOURNAMENT_OPERATIONAL_TERMINATION and ADMIN_CANCELLED (E7-93); by
+     * SYSTEM, the resource, emergency and Owner Review reasons of the operational cascades and
+     * CREATOR_VERIFIED_STATUS_REVOKED (E7-94). The participants' own notifications are E7-89's.
      *
      * <p>E7-89: written for <b>every</b> Tournament by its one write point ({@code Tournaments.cancelled}), with
      * {@code previousStatus} (the state it left) and {@code hostType} ({@code PLAYER} / {@code VENUE}) added. A

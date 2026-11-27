@@ -21,7 +21,8 @@ public interface NotifiedTournaments {
     Optional<NotifiedTournament> find(CommandContext command, UUID tournamentId);
 
     /**
-     * @param creatorUserId     the Player Creator; {@code null} for a Venue-hosted Tournament
+     * @param creatorUserId     the Player Creator; {@code null} for a Venue-hosted Tournament or a Creator whose account
+     *                          was deleted (FR-ACC-10)
      * @param approvalExpiresAt the Venue's approval deadline; {@code null} for a Venue-hosted Tournament
      * @param players           the participants to tell, in join order: JOINED, and INELIGIBLE only because of a Ban
      *                          (their slot is held and they may come back, Spec v5 section 37.4); never LEFT, REMOVED or

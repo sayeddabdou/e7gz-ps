@@ -50,7 +50,6 @@ class AccountDisableTournamentCascade implements AccountDisableTournaments {
     public void cancel(CommandContext command, List<UUID> tournamentIds) {
         TournamentTerminalReason reason = TournamentTerminalReason.VENUE_ACCOUNT_DISABLED;
         for (UUID id : List.copyOf(tournamentIds)) {
-            tournaments.current(command, id).orElseThrow(() -> new IllegalArgumentException("No Tournament " + id));
             // its TournamentCancelled and admin alert are written by Tournaments.cancelled (E7-89)
             tournaments.cancelled(command, id, reason, AuditActor.system(), command.commandNow())
                     .orElseThrow(() -> new IllegalStateException(

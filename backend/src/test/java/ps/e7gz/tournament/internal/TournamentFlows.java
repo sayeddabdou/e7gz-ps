@@ -12,7 +12,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import ps.e7gz.common.codes.Activity;
 import ps.e7gz.common.codes.PlayMode;
+import ps.e7gz.common.codes.TournamentResourceRemovalCause;
 import ps.e7gz.common.codes.TournamentVisibility;
+import ps.e7gz.common.command.CommandRunner;
+import ps.e7gz.common.command.LockSet;
+import ps.e7gz.tournament.api.TournamentCascades;
 import ps.e7gz.support.PostgresTestContainer;
 import ps.e7gz.support.boundary.DueJobs;
 import ps.e7gz.tournament.internal.TournamentsIntegrationTest.World;
@@ -31,17 +35,23 @@ public final class TournamentFlows {
     private final TournamentApproval approval;
     private final TournamentCancellation cancellation;
     private final DueJobs due;
+    private final CommandRunner runner;
+    private final TournamentCascades cascades;
 
     private TournamentFlows(ApplicationContext context) {
         this.creation = context.getBean(TournamentCreation.class);
         this.participation = context.getBean(TournamentParticipation.class);
         this.approval = context.getBean(TournamentApproval.class);
         this.cancellation = context.getBean(TournamentCancellation.class);
-        this.due = DueJobs.of(context, new TournamentCheckpointHandler(context.getBean(TournamentBoundaries.class)));
+        TournamentBoundaries boundaries = context.getBean(TournamentBoundaries.class);
+        this.due = DueJobs.of(context, new TournamentCheckpointHandler(boundaries),
+                new TournamentStartHandler(boundaries));
+        this.runner = context.getBean(CommandRunner.class);
+        this.cascades = context.getBean(TournamentCascades.class);
     }
 
     /** E7-89: one Tournament and who runs it; {@code creatorId} is {@code null} for a Venue-hosted one. */
-    public record Hosted(UUID tournamentId, UUID venueId, UUID venueAccountId, UUID creatorId) {
+    public record Hosted(UUID tournamentId, UUID venueId, UUID venueAccountId, UUID creatorId, List<UUID> rooms) {
     }
 
     /** E7-89: a Player-hosted request, PENDING_VENUE_APPROVAL, its Creator not playing, starting {@code lead} from now. */
@@ -50,7 +60,7 @@ public final class TournamentFlows {
         UUID id = creation.requestByPlayer(world.creator().id(), world.venue().id(), false,
                 TournamentRequest.of(Activity.PLAYSTATION, PlayMode.SINGLE, world.rooms(), 16, world.startAt(), 120,
                         TournamentVisibility.PUBLIC, null, null)).id();
-        return new Hosted(id, world.venue().id(), world.account().id(), world.creator().id());
+        return new Hosted(id, world.venue().id(), world.account().id(), world.creator().id(), world.rooms());
     }
 
     /** E7-89: a Venue-hosted Tournament, WAITING_FOR_PLAYERS, starting {@code lead} from now (16 places). */
@@ -59,7 +69,7 @@ public final class TournamentFlows {
         UUID id = creation.createByVenue(world.account().id(), TournamentRequest.of(Activity.PLAYSTATION,
                 PlayMode.SINGLE, world.rooms(), 16, world.startAt(), 120, TournamentVisibility.PUBLIC, null,
                 null)).id();
-        return new Hosted(id, world.venue().id(), world.account().id(), null);
+        return new Hosted(id, world.venue().id(), world.account().id(), null, world.rooms());
     }
 
     public void approve(Hosted request) {
@@ -94,6 +104,34 @@ public final class TournamentFlows {
     /** The Tournament as if made {@code by} earlier: its instants, timers and holds move back together. */
     public static void shiftBack(UUID tournamentId, Duration by) {
         TournamentParticipantsIntegrationTest.Shift.back(tournamentId, by);
+    }
+
+    /** Moves the Tournament 30 seconds past its start and fires T9 (its checkpoint first): ACTIVE with 8+ players. */
+    public void start(UUID tournamentId) {
+        TournamentParticipantsIntegrationTest.Shift.pastStart(tournamentId, Duration.ofSeconds(30));
+        if (!due.fire(Tournaments.START + ":" + tournamentId)) {
+            throw new IllegalStateException("No start job fired for Tournament " + tournamentId);
+        }
+    }
+
+    /** {@code room} enters Owner Review (as E7-84's cascade writes it) and the Tournament loses it (E7-94). */
+    public void loseRoomToOwnerReview(UUID tournamentId, UUID room) {
+        LockSet locks = LockSet.builder().tournaments(tournamentId).resources(room).build();
+        runner.run(new TournamentsIntegrationTest.TestCommand<>(locks, c -> {
+            TournamentResourceLossIntegrationTest.enterOwnerReview(c, room);
+            return cascades.loseResource(c, tournamentId, room,
+                    TournamentResourceRemovalCause.RESOURCE_OWNER_REVIEW_REQUIRED);
+        }));
+    }
+
+    /** The account as FR-ACC-10's anonymisation leaves it ({@code ck_user_anonymised_pii}), past its guards. */
+    public static void anonymise(UUID userId) {
+        TournamentParticipantsIntegrationTest.Shift.withoutTriggers(jdbc -> jdbc.sql("""
+                        UPDATE iam.user_account
+                           SET full_name = '', email = '', password_hash = '',
+                               phone_e164 = 'anonymised:' || id::text, anonymised_at = now()
+                         WHERE id = :id""")
+                .param("id", userId).update());
     }
 
     /** {@code n} fresh verified Customers join; returns them in join order. */

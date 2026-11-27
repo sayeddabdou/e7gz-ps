@@ -96,7 +96,7 @@ class TournamentSystemCascades implements TournamentCascades {
         return ResourceLoss.CONTINUES;
     }
 
-    /** SYSTEM, holds released now, the Creator of a Player-hosted Tournament told; false when already terminal. */
+    /** SYSTEM, holds released now ({@link Tournaments#cancelled} writes the event and the alert); false when terminal. */
     private boolean cancelled(CommandContext command, Tournaments.Current tournament,
                               TournamentTerminalReason reason) {
         Optional<Integer> sequence = tournaments.cancelled(command, tournament.id(), reason, AuditActor.system(),
