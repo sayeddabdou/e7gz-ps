@@ -650,6 +650,39 @@ class TournamentParticipantsIntegrationTest extends IntegrationTest {
         assertThat(Db.activeHoldsOn(world.rooms())).isZero();
     }
 
+    /**
+     * E7-89 reviewer checklist (FR-VEN-05, arch 10 section 3.4): the wrong PIN is audited as a refusal of the protected
+     * action; a missing one is not a guess and writes nothing (PO decision 4 Oct 2026, kept 27 Nov 2026); the PIN is
+     * never written into any audit row.
+     */
+    @Test
+    void refusedOwnerPinAttemptsAreAuditedAndNeverEchoed() {
+        World world = World.create(Duration.ofMinutes(125));
+        ownerPin(world);
+        CreatedTournament tournament = venueHosted(world, 16);
+        joinN(tournament, 8);
+        Shift.pastCheckpoint(tournament.id(), Duration.ofMinutes(1));
+        assertThat(due.fire(checkpoint(tournament.id()))).isTrue();
+
+        assertCode(() -> cancellation.cancelByVenue(world.account().id(), tournament.id(), null),
+                ApiErrorCode.OWNER_PASSWORD_REQUIRED);
+        assertCode(() -> cancellation.cancelByVenue(world.account().id(), tournament.id(), "0000"),
+                ApiErrorCode.OWNER_PASSWORD_INVALID);
+        cancellation.cancelByVenue(world.account().id(), tournament.id(), OWNER_PIN);
+
+        assertThat(OWNER.sql("""
+                        SELECT count(*) FROM audit.audit_event
+                         WHERE action = 'OWNER_PASSWORD_REFUSED' AND subject_id = :account
+                           AND payload->>'protectedAction' = 'VENUE_CANCEL_CONFIRMED_TOURNAMENT'""")
+                .param("account", world.account().id()).query(Long.class).single()).isEqualTo(1L);
+        assertThat(OWNER.sql("""
+                        SELECT count(*) FROM audit.audit_event
+                         WHERE (actor_id = :account OR subject_id IN (:account, :tournament))
+                           AND (payload::text LIKE '%' || :pin || '%' OR payload::text LIKE '%0000%')""")
+                .param("account", world.account().id()).param("tournament", tournament.id())
+                .param("pin", OWNER_PIN).query(Long.class).single()).isZero();
+    }
+
     /** A WAITING Tournament whose checkpoint confirmed it meanwhile now needs the PIN. */
     @Test
     void aVenueCancelRacingTheCheckpointAsksForTheOwnerPin() {
