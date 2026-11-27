@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import ps.e7gz.common.codes.NotificationRecipientType;
+import ps.e7gz.common.codes.TournamentStatus;
 import ps.e7gz.messaging.api.IntegrationEvents;
 import ps.e7gz.messaging.api.OutboxEvent;
 import ps.e7gz.messaging.api.PermanentDeliveryFailure;
@@ -84,7 +85,10 @@ final class TournamentNotificationRules {
         UUID id = event.uuid("tournamentId");
         UUID venue = event.uuid("venueId");
         return switch (event.eventType()) {
-            case IntegrationEvents.TOURNAMENT_REQUESTED -> List.of(toVenue(NEW_REQUEST, venue, id, Map.of()));
+            // delivered late (a retry, or events written before E7-89): a request no longer pending asks for nothing
+            case IntegrationEvents.TOURNAMENT_REQUESTED -> tournament
+                    .filter(t -> t.status() == TournamentStatus.PENDING_VENUE_APPROVAL)
+                    .map(t -> List.of(toVenue(NEW_REQUEST, venue, id, Map.of()))).orElse(List.of());
             case IntegrationEvents.TOURNAMENT_APPROVED ->
                     List.of(toCustomer(APPROVED, event.uuid("recipientId"), id, Map.of()));
             case IntegrationEvents.TOURNAMENT_REJECTED ->
@@ -108,10 +112,14 @@ final class TournamentNotificationRules {
 
     private static List<NotificationRequest> cancelled(OutboxEvent event, NotifiedTournament tournament) {
         String reason = event.text("terminalReason");
-        String previous = event.text("previousStatus");
+        // a TournamentCancelled written before E7-89 has no previousStatus: delivered with the plain code
+        String previous = event.payload().path("previousStatus").isTextual()
+                ? event.payload().path("previousStatus").asText() : null;
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("terminalReason", reason);
-        params.put("previousStatus", previous);
+        if (previous != null) {
+            params.put("previousStatus", previous);
+        }
         if ("VENUE_DID_NOT_APPROVE_TOURNAMENT_IN_TIME".equals(reason)) {
             return toPeople(APPROVAL_EXPIRED, tournament, params);
         }

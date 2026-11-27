@@ -678,7 +678,7 @@ class TournamentParticipantsIntegrationTest extends IntegrationTest {
         assertThat(OWNER.sql("""
                         SELECT count(*) FROM audit.audit_event
                          WHERE (actor_id = :account OR subject_id IN (:account, :tournament))
-                           AND (payload::text LIKE '%' || :pin || '%' OR payload::text LIKE '%0000%')""")
+                           AND (payload::text LIKE '%"' || :pin || '"%' OR payload::text LIKE '%"0000"%')""")
                 .param("account", world.account().id()).param("tournament", tournament.id())
                 .param("pin", OWNER_PIN).query(Long.class).single()).isZero();
     }

@@ -37,7 +37,31 @@ class TournamentNotificationRulesTest {
     @Test
     void aRequestTellsTheVenue() {
         assertThat(sends(plan(IntegrationEvents.TOURNAMENT_REQUESTED, Map.of("creatorUserId", CREATOR.toString()),
-                null))).containsExactly("VENUE:" + VENUE + ":VENUE_NEW_TOURNAMENT_REQUEST");
+                pending()))).containsExactly("VENUE:" + VENUE + ":VENUE_NEW_TOURNAMENT_REQUEST");
+    }
+
+    /** Final review I1: a request delivered after it was answered, cancelled or expired asks the Venue for nothing. */
+    @Test
+    void aRequestNoLongerPendingWhenDeliveredTellsNoOne() {
+        assertThat(plan(IntegrationEvents.TOURNAMENT_REQUESTED, Map.of(), playerHosted(List.of()))).isEmpty();
+        assertThat(plan(IntegrationEvents.TOURNAMENT_REQUESTED, Map.of(), null)).isEmpty();
+    }
+
+    /**
+     * Final review I1: a TournamentCancelled written before E7-89 has no {@code previousStatus}; it is still delivered,
+     * with the plain code, never dead-lettered.
+     */
+    @Test
+    void aCancellationWrittenBeforeE789IsStillDelivered() {
+        Map<String, Object> old = new LinkedHashMap<>();
+        old.put("terminalReason", "RESOURCE_EMERGENCY_OUTAGE");
+        old.put("actorType", "SYSTEM");
+        List<NotificationRequest> plan = plan(IntegrationEvents.TOURNAMENT_CANCELLED, old, playerHosted(List.of(P1)));
+
+        assertThat(sends(plan)).containsExactly("CUSTOMER:" + CREATOR + ":TOURNAMENT_CANCELLED",
+                "CUSTOMER:" + P1 + ":TOURNAMENT_CANCELLED", "VENUE:" + VENUE + ":TOURNAMENT_CANCELLED");
+        assertThat(plan.getFirst().params()).containsEntry("terminalReason", "RESOURCE_EMERGENCY_OUTAGE")
+                .doesNotContainKey("previousStatus");
     }
 
     @Test
@@ -208,6 +232,11 @@ class TournamentNotificationRulesTest {
     }
 
     // ------------------------------------------------------------------------------------------------ helpers
+
+    private static NotifiedTournament pending() {
+        return new NotifiedTournament(TOURNAMENT, VENUE, CREATOR, true, TournamentStatus.PENDING_VENUE_APPROVAL,
+                Instant.parse("2026-12-01T10:00:00Z"), List.of());
+    }
 
     private static NotifiedTournament playerHosted(List<UUID> players) {
         return new NotifiedTournament(TOURNAMENT, VENUE, CREATOR, true, TournamentStatus.WAITING_FOR_PLAYERS,
