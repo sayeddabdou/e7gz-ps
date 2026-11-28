@@ -16,6 +16,7 @@ export interface PendingRequestsViewModel {
   pendingAction?: string;
   streamState: "connected" | "connecting" | "reconnecting" | "stopped";
   bookingChangeVersion: number;
+  tournamentChangeVersion: number;
   accept: (bookingId: string) => void;
   reject: (bookingId: string, reason: string) => void;
   refresh: () => void;

@@ -50,6 +50,7 @@ export function LiveRequestsProvider({
     "Notification" in window && "serviceWorker" in navigator && "PushManager" in window ? "disabled" : "unsupported"
   ));
   const [bookingChangeVersion, setBookingChangeVersion] = useState(0);
+  const [tournamentChangeVersion, setTournamentChangeVersion] = useState(0);
 
   const errorMessage = useCallback((value: unknown) => {
     const code = apiErrorOf(value).code;
@@ -131,7 +132,7 @@ export function LiveRequestsProvider({
               void refresh();
               return;
             }
-            // TODO(E7-96): Refetch pending tournament requests once the Sprint 6 contract exposes them.
+            setTournamentChangeVersion((value) => value + 1);
           }, controller.signal);
           if (Date.now() - connectedAt >= 15_000) reconnectDelay = 1_000;
         } catch {
@@ -226,9 +227,9 @@ export function LiveRequestsProvider({
   }, [api]);
 
   const value = useMemo<PendingRequestsViewModel>(() => ({
-    bookings, clockOffsetMs, loading, error, actionError, pendingAction, streamState, bookingChangeVersion,
+    bookings, clockOffsetMs, loading, error, actionError, pendingAction, streamState, bookingChangeVersion, tournamentChangeVersion,
     accept, reject, refresh: () => { void refresh(); }, soundState, pushState, enableSound, enablePush,
-  }), [accept, actionError, bookingChangeVersion, bookings, clockOffsetMs, enablePush, enableSound, error, loading, pendingAction, pushState, refresh, reject, soundState, streamState]);
+  }), [accept, actionError, bookingChangeVersion, bookings, clockOffsetMs, enablePush, enableSound, error, loading, pendingAction, pushState, refresh, reject, soundState, streamState, tournamentChangeVersion]);
 
   return <LiveRequestsContext.Provider value={value}>{children}</LiveRequestsContext.Provider>;
 }

@@ -11,6 +11,7 @@ function Harness() {
   return <>
     <span>{model.loading ? "loading" : "ready"}</span>
     <span data-testid="booking-count">{model.bookings.length}</span>
+    <span data-testid="tournament-version">{model.tournamentChangeVersion}</span>
     <span data-testid="stream-state">{model.streamState}</span>
     <button onClick={() => model.accept("b-1")} type="button">accept</button>
     <button onClick={model.enableSound} type="button">enable sound</button>
@@ -105,6 +106,53 @@ describe("live requests controller", () => {
 
     await waitFor(() => expect(screen.getByText("ready")).toBeTruthy());
     await waitFor(() => expect(streamRequest).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId("tournament-version").textContent).toBe("1"));
+    expect(api.GET).toHaveBeenCalledTimes(1);
+  });
+
+  it("alerts once for a new tournament request and still invalidates on changes", async () => {
+    const start = vi.fn();
+    class FakeAudioContext {
+      currentTime = 0;
+      destination = {};
+      state = "running";
+      createGain() {
+        return { connect: vi.fn(), gain: { exponentialRampToValueAtTime: vi.fn(), setValueAtTime: vi.fn() } };
+      }
+      createOscillator() {
+        return { connect: vi.fn(), frequency: { value: 0 }, start, stop: vi.fn() };
+      }
+      resume() { return Promise.resolve(); }
+    }
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    let release: ((response: Response) => void) | undefined;
+    const first = new Promise<Response>((resolve) => { release = resolve; });
+    const frames = [
+      "event: change\ndata: {\"type\":\"TOURNAMENT\",\"id\":\"t-1\",\"reason\":\"REQUESTED\"}\n\n",
+      "event: change\ndata: {\"type\":\"TOURNAMENT\",\"id\":\"t-1\",\"reason\":\"REQUESTED\"}\n\n",
+      "event: change\ndata: {\"type\":\"TOURNAMENT\",\"id\":\"t-1\",\"reason\":\"CHANGED\"}\n\n",
+    ].join("");
+    const streamRequest = vi.fn()
+      .mockImplementationOnce(() => first)
+      .mockImplementation(() => new Promise<Response>(() => undefined));
+    const api = {
+      GET: vi.fn().mockResolvedValue({
+        data: { data: [], meta: { correlationId: "c-1", serverTime: "2026-10-12T15:00:00Z" } },
+      }),
+      POST: vi.fn(),
+    } as unknown as ApiClient;
+
+    render(<MessagesContext.Provider value={messages.en}>
+      <LiveRequestsProvider api={api} streamRequest={streamRequest} pollMilliseconds={60_000}>
+        <Harness />
+      </LiveRequestsProvider>
+    </MessagesContext.Provider>);
+
+    await waitFor(() => expect(screen.getByText("ready")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "enable sound" }));
+    release?.(new Response(frames, { status: 200 }));
+    await waitFor(() => expect(screen.getByTestId("tournament-version").textContent).toBe("3"));
+    expect(start).toHaveBeenCalledTimes(1);
     expect(api.GET).toHaveBeenCalledTimes(1);
   });
 
