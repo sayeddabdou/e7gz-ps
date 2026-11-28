@@ -50,8 +50,10 @@ public class VenueOverviewController {
     /** FR-VEN-35: the four figures of the Overview page. */
     @Schema(name = "VenueOverview")
     public record VenueOverview(
-            @NotNull @Schema(description = "COMPLETED bookings and tournaments on today's business date.") MoneyView todayRevenue,
-            @NotNull @Schema(description = "COMPLETED bookings and tournaments from the first business date of this month to today.")
+            @NotNull @Schema(description = "COMPLETED bookings and tournaments on today's business date.")
+            MoneyView todayRevenue,
+            @NotNull @Schema(description = "COMPLETED bookings and tournaments from the first business date of this "
+                    + "month to today.")
             MoneyView monthRevenue,
             @NotNull @Schema(description = "Every booking of this venue on today's business date, online and manual, "
                     + "whatever its status — cancelled, rejected and no-show included (PO decision 11 Oct 2026, "
