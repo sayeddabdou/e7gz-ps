@@ -12,8 +12,9 @@ import ps.e7gz.messaging.api.IntegrationEvents;
 import ps.e7gz.messaging.api.NewOutboxEvent;
 
 /**
- * The Player Creator's events about a request's outcome (E7-92; {@link IntegrationEvents#TOURNAMENT_APPROVED}): one per
- * transition, in the transition's own command, so its correlation ID is the history row's. The payload carries what
+ * A Tournament's lifecycle events (E7-92; {@link IntegrationEvents#TOURNAMENT_APPROVED}): the Player Creator's answers,
+ * and since E7-89 every Tournament's cancellation, a Join and the checkpoint's confirmation. One per transition, in the
+ * transition's own command, so its correlation ID is the history row's. The payload carries what
  * {@code tournament.assert_rejection_notification_outbox} checks on a rejection - recipient, actor and history
  * sequence - and the same for the other outcomes, so E7-89 reads one shape. Never any text: E7-89 maps the event and
  * its reason to a notification code (Spec section 52).
@@ -34,20 +35,55 @@ final class TournamentAnswerEvents {
                 TournamentTerminalReason.VENUE_REJECTED_TOURNAMENT);
     }
 
-    /** A request cancelled by the system: the approval timeout (T7) or a Venue Account disable (FR-TRN-18). */
-    static NewOutboxEvent cancelled(Tournaments.Current request, int historySequence,
-                                    TournamentTerminalReason reason) {
-        return cancelled(request, historySequence, reason, ActorType.SYSTEM);
-    }
-
     /**
-     * E7-93: a Player-hosted Tournament CANCELLED by {@code actor} - the system at a boundary (the checkpoint's
-     * {@code MINIMUM_PARTICIPANTS_NOT_REACHED} among them), its Creator, its Venue or a Platform Admin.
+     * E7-93, E7-89: a Tournament CANCELLED by {@code actor} - the system at a boundary or in a cascade, its Creator, its
+     * Venue or a Platform Admin - written by {@link Tournaments#cancelled} for every Tournament. {@code tournament} is
+     * the row before the cancellation: its status is the {@code previousStatus}. A Venue-hosted one has no recipient.
      */
     static NewOutboxEvent cancelled(Tournaments.Current tournament, int historySequence,
                                     TournamentTerminalReason reason, ActorType actor) {
-        return event(IntegrationEvents.TOURNAMENT_CANCELLED, tournament, Objects.requireNonNull(actor, "actor"),
-                historySequence, Objects.requireNonNull(reason, "reason"));
+        Objects.requireNonNull(tournament, "tournament");
+        Objects.requireNonNull(actor, "actor");
+        Objects.requireNonNull(reason, "reason");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("tournamentId", tournament.id().toString());
+        payload.put("venueId", tournament.venueId().toString());
+        if (tournament.playerHosted()) {
+            payload.put("recipientType", RECIPIENT_CUSTOMER);
+            payload.put("recipientId", tournament.creatorUserId().toString());
+        }
+        payload.put("actorType", actor.name());
+        payload.put("historySequence", String.valueOf(historySequence));
+        payload.put("startAt", tournament.startAt().toString());
+        payload.put("endAt", tournament.endAt().toString());
+        payload.put("terminalReason", reason.name());
+        payload.put("previousStatus", tournament.status().name());
+        payload.put("hostType", tournament.hostType().name());
+        return new NewOutboxEvent(IntegrationEvents.TOURNAMENT_CANCELLED, Tournaments.SUBJECT_TYPE, tournament.id(),
+                payload);
+    }
+
+    /** E7-89: {@code userId} joined {@code tournament} - a new participation or a re-join after leaving. */
+    static NewOutboxEvent joined(Tournaments.Current tournament, UUID userId) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("tournamentId", tournament.id().toString());
+        payload.put("venueId", tournament.venueId().toString());
+        payload.put("userId", Objects.requireNonNull(userId, "userId").toString());
+        return new NewOutboxEvent(IntegrationEvents.TOURNAMENT_JOINED, Tournaments.SUBJECT_TYPE, tournament.id(),
+                payload);
+    }
+
+    /** E7-89: the checkpoint confirmed {@code tournament} (the minimum was reached). */
+    static NewOutboxEvent confirmed(Tournaments.Current tournament) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("tournamentId", tournament.id().toString());
+        payload.put("venueId", tournament.venueId().toString());
+        if (tournament.creatorUserId() != null) {
+            payload.put("creatorUserId", tournament.creatorUserId().toString());
+        }
+        payload.put("startAt", tournament.startAt().toString());
+        return new NewOutboxEvent(IntegrationEvents.TOURNAMENT_CONFIRMED, Tournaments.SUBJECT_TYPE, tournament.id(),
+                payload);
     }
 
     /**

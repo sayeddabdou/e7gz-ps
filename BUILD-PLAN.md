@@ -3627,6 +3627,12 @@ Carry-forward from E7-44 (PO decision 10 Oct 2026, do this too):
 Plan review 16 Nov 2026 (order):
 - The actions this task protects are created by E7-91, E7-92 and E7-93, so it waits for them. The PCR-012 long lock applies through the shared Owner Password gate: add no second lock.
 
+PO decisions 27 Nov 2026 (E7-89; Sayed took every recommended pick):
+- Scope: every Spec v5 section 52 tournament code, including the events the tournament module did not write yet: TournamentJoined (Join), TournamentConfirmed (the checkpoint), TournamentCancelled for every Tournament (Venue-hosted too, written once by Tournaments.cancelled) and the venue's approval-expiring reminder (VENUE_TOURNAMENT_APPROVAL_EXPIRING, 3 minutes before approvalExpiresAt, as for bookings). The tournament-module files are Engine lane: Amr reviews them in the PR.
+- Tournament Minimum Reached (TOURNAMENT_MINIMUM_REACHED) is sent once, at the checkpoint, when the Tournament becomes CONFIRMED - to the Creator, the players and the venue.
+- Tournament Auto Cancelled (section 52.6) is an Admin Alert (kind TOURNAMENT_AUTO_CANCELLED) raised in the cancelling command for every SYSTEM cancellation; no per-admin notification and the ADMIN_TOURNAMENT_AUTO_CANCELLED catalogue code stays unused (as E7-80 Q1).
+- A missing Owner PIN is 423 OWNER_PASSWORD_REQUIRED and writes no audit row (PO decision 4 Oct 2026 kept); a wrong one is 423 OWNER_PASSWORD_INVALID and is audited. This replaces the reviewer-checklist line 'both attempts audited'.
+
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
 ```
@@ -3648,6 +3654,14 @@ Do:
 
 Done when (write these as tests first where possible):
 - Tests written first, turned green by the Engine tasks.
+
+PO decisions 27-28 Nov 2026 (E7-90, Sayed):
+- Every allowed path of FRS §2.2 is driven end to end through the real commands, routes and deadline worker (not each value once), with the forbidden paths, every FR-TRN-31 pair possible in each state, and FR-TRN-03 to the second.
+- F1: a Venue Account disable leaves a WAITING_FOR_PLAYERS Tournament unchanged - it still takes players and its checkpoint still decides it (FRS §2.2 has no row; as its CONFIRMED and ACTIVE rows, FR-VEN-10).
+- F2: a test that is red because the engine is wrong is fixed in this task's PR; the Engine lane (Amr) reviews that part.
+- F3: an Emergency (resource or venue) in force at the checkpoint or the start fails it even when it is expected to end before the start (FR-TRN-15 read literally, FR-TRN-16, FR-TRN-17): CANCELLED with RESOURCE_EMERGENCY_OUTAGE or EMERGENCY_CLOSURE.
+- F4: F3's migration goes in this task's PR, with the .dbm, the change report, the migration lock, MigrationFilesTest and MigrationSafetyTest.
+- F5: a failed Tournament timer is recorded at its own fixed due time - its attempt counted, its error kept, backed off by the worker - and is never FAILED (the database keeps a live Tournament's timers PENDING at their boundaries).
 
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.

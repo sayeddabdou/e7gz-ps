@@ -57,5 +57,12 @@ public enum AdminAlertKind {
      * Spec v5 section 52.6 "Venue Account Disabled" (FR-NTF-10): the Platform Admin disabled a venue account - raised
      * in the disabling command (E7-80, PO decision 25 Nov 2026 Q1: the admin alert inbox).
      */
-    VENUE_ACCOUNT_DISABLED
+    VENUE_ACCOUNT_DISABLED,
+    /**
+     * Spec v5 section 52.6 "Tournament Auto Cancelled" (FR-NTF-10): the system cancelled a Tournament - an approval
+     * timeout, the checkpoint minimum, an emergency or Owner Review, a Venue Account disable or a revoked Creator. Raised
+     * in the cancelling command (E7-89, PO decision 27 Nov 2026: every SYSTEM cancellation, the admin alert inbox only).
+     * Information: nothing for the Admin to do.
+     */
+    TOURNAMENT_AUTO_CANCELLED
 }

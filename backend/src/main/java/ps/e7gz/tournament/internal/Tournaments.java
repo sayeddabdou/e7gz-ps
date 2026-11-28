@@ -14,10 +14,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import ps.e7gz.admin.api.AdminAlerts;
+import ps.e7gz.admin.api.NewAdminAlert;
 import ps.e7gz.audit.api.AuditActor;
 import ps.e7gz.audit.api.AuditRecord;
 import ps.e7gz.audit.api.AuditWriter;
 import ps.e7gz.audit.api.OwnerPasswordCheck;
+import ps.e7gz.common.codes.ActorType;
 import ps.e7gz.common.codes.TournamentHostType;
 import ps.e7gz.common.codes.TournamentStatus;
 import ps.e7gz.common.codes.TournamentResourceRemovalCause;
@@ -31,6 +34,7 @@ import ps.e7gz.common.money.Money;
 import ps.e7gz.inventory.ledger.api.NewReservation;
 import ps.e7gz.inventory.ledger.api.ReservationLedger;
 import ps.e7gz.inventory.ledger.api.ReservationOwner;
+import ps.e7gz.messaging.api.Outbox;
 import ps.e7gz.pricing.api.HourlyPrices;
 import ps.e7gz.pricing.api.PriceCalculator;
 import ps.e7gz.resource.api.ResourceCatalog;
@@ -199,14 +203,18 @@ class Tournaments {
     private final ScheduledJobs jobs;
     private final ResourceCatalog resources;
     private final HourlyPrices prices;
+    private final Outbox outbox;
+    private final AdminAlerts alerts;
 
     Tournaments(ReservationLedger ledger, AuditWriter audit, ScheduledJobs jobs, ResourceCatalog resources,
-                HourlyPrices prices) {
+                HourlyPrices prices, Outbox outbox, AdminAlerts alerts) {
         this.ledger = ledger;
         this.audit = audit;
         this.jobs = jobs;
         this.resources = resources;
         this.prices = prices;
+        this.outbox = outbox;
+        this.alerts = alerts;
     }
 
     // ------------------------------------------------------------------------------------------------ creation
@@ -412,6 +420,10 @@ class Tournaments {
      * As {@link #cancelled(CommandContext, UUID, TournamentTerminalReason, AuditActor, Instant)}, with the Owner Password
      * check and the actor's reason on the transition's audit row (E7-93: a Venue cancelling a CONFIRMED Tournament, an
      * Operational Termination, a Platform Admin's cancellation).
+     *
+     * <p>E7-89: the one place a Tournament is cancelled, so the one place its {@code TournamentCancelled} is written -
+     * for every Tournament, Venue-hosted too - and, when the actor is SYSTEM, its {@code TOURNAMENT_AUTO_CANCELLED}
+     * admin alert (Spec v5 section 52.6; PO decision 27 Nov 2026), both in this command.
      */
     Optional<Integer> cancelled(CommandContext command, UUID tournamentId, TournamentTerminalReason reason,
                                 AuditActor actor, Instant releaseAt, AuditDetail detail) {
@@ -436,6 +448,11 @@ class Tournaments {
                 TournamentStatus.CANCELLED, reason, actor, correlationId, detail);
         releaseHolds(command, tournamentId, releaseAt, reason.name());
         supersedeTimers(command, tournamentId, TIMERS);
+        outbox.publish(command, TournamentAnswerEvents.cancelled(current, sequence, reason, actor.actorType()));
+        if (actor.actorType() == ActorType.SYSTEM) {
+            alerts.raise(command, NewAdminAlert.tournamentAutoCancelled(tournamentId, current.venueId(),
+                    reason.name(), current.status().name(), correlationId));
+        }
         return Optional.of(sequence);
     }
 

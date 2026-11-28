@@ -693,6 +693,40 @@ class MigrationFilesTest {
         assertThat(migration.split("CREATE OR REPLACE FUNCTION", -1)).as("one new function only").hasSize(2);
     }
 
+    /**
+     * v1.1.48 (E7-90, PO decision F3): the migration is the model's own block, byte for byte;
+     * {@code tournament.highest_current_cancellation_reason} is its last V1 definition plus the boundary flag - set when
+     * the checkpoint or the start is decided - that lets an Emergency in force there count whatever its declared
+     * period; nothing else.
+     */
+    @Test
+    void tournamentBoundaryEmergencyInForceMigrationIsTheModelsV1148Block() throws IOException {
+        String model = docs("E7GZ-PS-Database-v1.1.27-REVIEW-FIXES.dbm");
+        String open = "<genericsql name=\"v1_1_48_tournament_boundary_emergency_in_force\">\n\t<definition> <![CDATA[\n";
+        int start = model.indexOf(open);
+        assertThat(start).as("v1.1.48 block in the .dbm").isPositive();
+        String block = model.substring(start + open.length(), model.indexOf("]]> </definition>", start));
+        String migration = classpath("db/migration/V202611281200__tournament_boundary_emergency_in_force.sql");
+        assertThat(migration).isEqualTo(block);
+
+        String resolver = "CREATE OR REPLACE FUNCTION tournament.highest_current_cancellation_reason(";
+        String baseline = classpath("db/migration/V1__baseline.sql");
+        int last = baseline.lastIndexOf(resolver);
+        String previous = baseline.substring(last, baseline.indexOf("$function$;\n", last) + "$function$;\n".length());
+        String migrated = function(migration, resolver);
+        String overlap = "AND tstzrange(t.start_at,t.end_at,'[)') && e.declared_period\n";
+        String either = "AND (v_at_boundary OR tstzrange(t.start_at,t.end_at,'[)') && e.declared_period)\n";
+        assertThat(migrated.split(java.util.regex.Pattern.quote(either), -1)).as("the two Emergency checks")
+                .hasSize(3);
+        assertThat(migrated.replace("    v_at_boundary boolean := false;\n", "")
+                .replace("        v_at_boundary := true;\n", "")
+                .replace(either, overlap))
+                .as("the last V1 resolver plus the boundary flag").isEqualTo(previous);
+        assertThat(migration.split("CREATE OR REPLACE FUNCTION", -1)).as("one function redefined").hasSize(2);
+        assertThat(migration).doesNotContain("GRANT").doesNotContain("DROP ").doesNotContain("ALTER ")
+                .doesNotContain("TRIGGER");
+    }
+
     private static void assertAddedLinesOnly(String earlier, String migration, String open, String... lines) {
         String migrated = function(migration, open);
         String stripped = migrated;
