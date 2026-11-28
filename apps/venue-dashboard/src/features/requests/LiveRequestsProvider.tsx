@@ -51,6 +51,7 @@ export function LiveRequestsProvider({
   ));
   const [bookingChangeVersion, setBookingChangeVersion] = useState(0);
   const [tournamentChangeVersion, setTournamentChangeVersion] = useState(0);
+  const knownTournamentIds = useRef<Set<string> | undefined>(undefined);
 
   const errorMessage = useCallback((value: unknown) => {
     const code = apiErrorOf(value).code;
@@ -92,7 +93,7 @@ export function LiveRequestsProvider({
   }, [refresh]);
 
   useEffect(() => {
-    const interval = window.setInterval(() => { void refresh(); }, pollMilliseconds);
+    const interval = window.setInterval(() => { void refresh(); setTournamentChangeVersion((value) => value + 1); }, pollMilliseconds);
     return () => window.clearInterval(interval);
   }, [pollMilliseconds, refresh]);
 
@@ -122,7 +123,7 @@ export function LiveRequestsProvider({
           }
           if (!response.ok) throw new Error(`stream-${response.status}`);
           setStreamState("connected");
-          if (!first) await refresh();
+          if (!first) { await refresh(); setTournamentChangeVersion((value) => value + 1); }
           first = false;
           const connectedAt = Date.now();
           await readVenueStream(response, (signal: VenueStreamSignal) => {
@@ -202,6 +203,21 @@ export function LiveRequestsProvider({
     void tone.unlock().then(() => alertQueue.current.enable()).then(() => setSoundState("enabled")).catch(() => setSoundState("disabled"));
   }, [tone]);
 
+  const syncTournamentRequests = useCallback((ids: Iterable<string>, announceNew: boolean) => {
+    const incoming = [...ids];
+    if (!knownTournamentIds.current) {
+      knownTournamentIds.current = new Set(incoming);
+      alertQueue.current.seed("TOURNAMENT", incoming);
+      return;
+    }
+    for (const id of incoming) {
+      if (knownTournamentIds.current.has(id)) continue;
+      knownTournamentIds.current.add(id);
+      if (announceNew) alertQueue.current.receive({ type: "TOURNAMENT", id, reason: "REQUESTED" });
+      else alertQueue.current.seed("TOURNAMENT", [id]);
+    }
+  }, []);
+
   const enablePush = useCallback(() => {
     pushTouched.current = true;
     setPushState("subscribing");
@@ -227,9 +243,9 @@ export function LiveRequestsProvider({
   }, [api]);
 
   const value = useMemo<PendingRequestsViewModel>(() => ({
-    bookings, clockOffsetMs, loading, error, actionError, pendingAction, streamState, bookingChangeVersion, tournamentChangeVersion,
+    bookings, clockOffsetMs, loading, error, actionError, pendingAction, streamState, bookingChangeVersion, tournamentChangeVersion, syncTournamentRequests,
     accept, reject, refresh: () => { void refresh(); }, soundState, pushState, enableSound, enablePush,
-  }), [accept, actionError, bookingChangeVersion, bookings, clockOffsetMs, enablePush, enableSound, error, loading, pendingAction, pushState, refresh, reject, soundState, streamState, tournamentChangeVersion]);
+  }), [accept, actionError, bookingChangeVersion, bookings, clockOffsetMs, enablePush, enableSound, error, loading, pendingAction, pushState, refresh, reject, soundState, streamState, syncTournamentRequests, tournamentChangeVersion]);
 
   return <LiveRequestsContext.Provider value={value}>{children}</LiveRequestsContext.Provider>;
 }

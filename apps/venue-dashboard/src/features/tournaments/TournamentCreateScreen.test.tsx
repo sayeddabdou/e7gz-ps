@@ -36,5 +36,8 @@ describe("venue tournament creation", () => {
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "16" } });
     fireEvent.click(submit); await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
     expect(post.mock.calls[2]![1].params.header["Idempotency-Key"]).not.toBe(post.mock.calls[1]![1].params.header["Idempotency-Key"]);
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "8" } });
+    fireEvent.click(submit); await waitFor(() => expect(post).toHaveBeenCalledTimes(4));
+    expect(post.mock.calls[3]![1].params.header["Idempotency-Key"]).not.toBe(post.mock.calls[0]![1].params.header["Idempotency-Key"]);
   });
 });

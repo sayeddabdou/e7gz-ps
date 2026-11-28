@@ -259,8 +259,8 @@ function OperationsRoute({ api }: { api: ReturnType<typeof createDashboardApiCli
 
 function TournamentsRoute({ api }: { api: ReturnType<typeof createDashboardApiClient> }) {
   const navigate = useNavigate();
-  const { enableSound, soundState, tournamentChangeVersion } = useLiveRequests();
-  return <TournamentsScreen api={api} enableSound={enableSound} onCreate={() => navigate("/tournaments/new")} onOpenTournament={(id) => navigate(`/tournaments/${id}`)} soundState={soundState} tournamentChangeVersion={tournamentChangeVersion} />;
+  const { enableSound, syncTournamentRequests, soundState, tournamentChangeVersion } = useLiveRequests();
+  return <TournamentsScreen api={api} enableSound={enableSound} syncTournamentRequests={syncTournamentRequests} onCreate={() => navigate("/tournaments/new")} onOpenTournament={(id) => navigate(`/tournaments/${id}`)} soundState={soundState} tournamentChangeVersion={tournamentChangeVersion} />;
 }
 
 function TournamentCreateRoute({ api }: { api: ReturnType<typeof createDashboardApiClient> }) {

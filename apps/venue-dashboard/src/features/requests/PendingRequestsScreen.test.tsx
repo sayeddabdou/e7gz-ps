@@ -34,6 +34,7 @@ function model(overrides: Partial<PendingRequestsViewModel> = {}): PendingReques
     bookings: [booking],
     bookingChangeVersion: 0,
     tournamentChangeVersion: 0,
+    syncTournamentRequests: vi.fn(),
     clockOffsetMs: Date.parse("2026-10-12T15:00:00Z") - Date.now(),
     error: undefined,
     loading: false,

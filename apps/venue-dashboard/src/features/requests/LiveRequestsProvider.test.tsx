@@ -110,6 +110,21 @@ describe("live requests controller", () => {
     expect(api.GET).toHaveBeenCalledTimes(1);
   });
 
+  it("invalidates tournament views on the polling fallback", async () => {
+    const get = vi.fn().mockResolvedValue({ data: { data: [], meta: { correlationId: "c-1", serverTime: "2026-10-12T15:00:00Z" } } });
+    const api = {
+      GET: get,
+      POST: vi.fn(),
+    } as unknown as ApiClient;
+    render(<MessagesContext.Provider value={messages.en}>
+      <LiveRequestsProvider api={api} streamRequest={() => new Promise<Response>(() => undefined)} pollMilliseconds={20}>
+        <Harness />
+      </LiveRequestsProvider>
+    </MessagesContext.Provider>);
+    await waitFor(() => expect(Number(screen.getByTestId("tournament-version").textContent)).toBeGreaterThanOrEqual(1));
+    expect(get.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
   it("alerts once for a new tournament request and still invalidates on changes", async () => {
     const start = vi.fn();
     class FakeAudioContext {

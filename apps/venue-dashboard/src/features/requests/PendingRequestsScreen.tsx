@@ -17,6 +17,7 @@ export interface PendingRequestsViewModel {
   streamState: "connected" | "connecting" | "reconnecting" | "stopped";
   bookingChangeVersion: number;
   tournamentChangeVersion: number;
+  syncTournamentRequests: (ids: Iterable<string>, announceNew: boolean) => void;
   accept: (bookingId: string) => void;
   reject: (bookingId: string, reason: string) => void;
   refresh: () => void;

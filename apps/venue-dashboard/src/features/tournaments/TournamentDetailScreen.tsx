@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "@e7gz/api-client";
 import type { ApiClient } from "../../api";
 import { apiErrorOf } from "../../api";
+import { StoredText } from "../../components";
 import { formatDateTime, formatMoney } from "../../formatters";
 import { useMessages } from "../../i18n";
 import { createIdempotencyKey } from "../operations";
@@ -15,7 +16,7 @@ export function TournamentDetailScreen({ api, tournamentId, tournamentChangeVers
   const [detail, setDetail] = useState<Detail>(); const [loading, setLoading] = useState(true); const [error, setError] = useState<string>();
   const [dialog, setDialog] = useState<"cancel" | "terminate">(); const [pin, setPin] = useState(""); const [reason, setReason] = useState("");
   const [actionError, setActionError] = useState<string>(); const [pending, setPending] = useState(false);
-  const requestVersion = useRef(0); const keys = useRef(new Map<string, string>());
+  const requestVersion = useRef(0); const retryKey = useRef<{ signature: string; key: string } | undefined>(undefined); const fingerprintSalt = useRef(createIdempotencyKey());
 
   const load = useCallback(async () => {
     const version = ++requestVersion.current; setLoading(true);
@@ -29,31 +30,41 @@ export function TournamentDetailScreen({ api, tournamentId, tournamentChangeVers
   }, [api, messages, t, tournamentId]);
   useEffect(() => { const timeout = window.setTimeout(() => { void load(); }, 0); return () => { window.clearTimeout(timeout); requestVersion.current += 1; }; }, [load, tournamentChangeVersion]);
 
-  const act = () => {
+  const act = async () => {
     if (!detail || !dialog || pending) return;
     const protectedCancel = detail.status === "CONFIRMED";
     if ((protectedCancel || dialog === "terminate") && !/^\d{4}$/u.test(pin)) { setActionError(t.errors.OWNER_PASSWORD_REQUIRED); return; }
     if (dialog === "terminate" && !reason.trim()) { setActionError(t.form.required); return; }
-    const body = dialog === "terminate" ? { ownerPassword: pin, reason: reason.trim() } : protectedCancel ? { ownerPassword: pin } : {};
-    const signature = `${dialog}:${JSON.stringify(body)}`; const key = keys.current.get(signature) ?? createIdempotencyKey(); keys.current.set(signature, key);
+    const currentPin = pin; const currentReason = reason.trim();
+    const body = dialog === "terminate" ? { ownerPassword: currentPin, reason: currentReason } : protectedCancel ? { ownerPassword: currentPin } : {};
     setPending(true); setActionError(undefined);
-    const request = dialog === "terminate"
-      ? api.POST("/api/v1/venue/tournaments/{tournamentId}/operational-termination", { body: body as { ownerPassword: string; reason: string }, params: { header: { "Idempotency-Key": key }, path: { tournamentId } } })
-      : api.POST("/api/v1/venue/tournaments/{tournamentId}/cancel", { body, params: { header: { "Idempotency-Key": key }, path: { tournamentId } } });
-    void request.then(async (result) => {
+    let requestStarted = false;
+    try {
+      if (currentPin && !crypto.subtle) { setActionError(t.errors.unexpected); return; }
+      const digest = currentPin ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${fingerprintSalt.current}:${currentPin}`)) : new ArrayBuffer(0);
+      const pinFingerprint = Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
+      const signature = `${dialog}:${currentReason}:${pinFingerprint}`; const key = retryKey.current?.signature === signature ? retryKey.current.key : createIdempotencyKey(); retryKey.current = { signature, key };
+      requestStarted = true;
+      const result = await (dialog === "terminate"
+        ? api.POST("/api/v1/venue/tournaments/{tournamentId}/operational-termination", { body: body as { ownerPassword: string; reason: string }, params: { header: { "Idempotency-Key": key }, path: { tournamentId } } })
+        : api.POST("/api/v1/venue/tournaments/{tournamentId}/cancel", { body, params: { header: { "Idempotency-Key": key }, path: { tournamentId } } }));
       if (!result.data) { const code = apiErrorOf(result.error).code; setActionError(tournamentErrorMessage(code, messages)); if (code === "NOT_FOUND") onBack(); else if (code === "OPERATIONAL_STATE_CHANGED" || code === "DEADLINE_PASSED") await load(); return; }
       setDialog(undefined); await load();
-    }).catch(() => setActionError(t.errors.network)).finally(() => { setPin(""); setReason(""); setPending(false); });
+    } catch {
+      setActionError(requestStarted ? t.errors.network : t.errors.unexpected);
+    } finally {
+      setPin(""); setReason(""); setPending(false);
+    }
   };
 
   if (loading && !detail) return <p role="status">{t.loadingDetail}</p>;
   if (!detail) return <section style={s.page}><button style={s.secondary} type="button" onClick={onBack}>{t.back}</button><p role="alert" style={s.error}>{error}</p><button style={s.secondary} type="button" onClick={() => void load()}>{t.retry}</button></section>;
   const canCancel = detail.status === "WAITING_FOR_PLAYERS" || detail.status === "CONFIRMED";
   return <section style={s.page}><header style={s.header}><div><h2 style={s.title}>{t.title}</h2><strong>{tournamentStatusText(detail.status, messages)}</strong></div><button style={s.secondary} type="button" onClick={onBack}>{t.back}</button></header>
-    {error ? <p role="alert" style={s.error}>{error}</p> : null}<article style={s.card}><div style={s.grid}><span>{t.fields.creator}: {detail.creatorUsername ?? t.hostTypes.VENUE}</span><span>{t.fields.activity}: {t.activities[detail.activity]}</span><span>{t.fields.schedule}: {formatDateTime(detail.startAt, locale)} – {formatDateTime(detail.endAt, locale)}</span><span>{t.fields.resources}: {detail.rooms.map((room) => room.name).join(", ")}</span><span>{t.fields.visibility}: {t.visibility[detail.visibility]}</span><span>{t.fields.occupiedCapacity}: {detail.capacityOccupiedCount}/{detail.capacity}</span><span>{t.fields.venueCost}: {formatMoney(detail.venueCost, locale)}</span><span>{t.fields.entryFee}: {formatMoney(detail.entryFee, locale)}</span><span>{t.fields.prize}: {formatMoney(detail.prize, locale)}</span>{detail.inviteCode ? <span>{t.fields.inviteCode}: {detail.inviteCode}</span> : null}</div>
+    {error ? <p role="alert" style={s.error}>{error}</p> : null}<article style={s.card}><div style={s.grid}><span>{t.fields.creator}: {detail.creatorUsername ? <StoredText>{detail.creatorUsername}</StoredText> : t.hostTypes.VENUE}</span><span>{t.fields.activity}: {t.activities[detail.activity]}</span><span>{t.fields.schedule}: {formatDateTime(detail.startAt, locale)} – {formatDateTime(detail.endAt, locale)}</span><span>{t.fields.resources}: {detail.rooms.map((room, index) => <span key={room.resourceId}><StoredText>{room.name}</StoredText>{index < detail.rooms.length - 1 ? ", " : ""}</span>)}</span><span>{t.fields.visibility}: {t.visibility[detail.visibility]}</span><span>{t.fields.occupiedCapacity}: {detail.capacityOccupiedCount}/{detail.capacity}</span><span>{t.fields.venueCost}: {formatMoney(detail.venueCost, locale)}</span><span>{t.fields.entryFee}: {formatMoney(detail.entryFee, locale)}</span><span>{t.fields.prize}: {formatMoney(detail.prize, locale)}</span>{detail.inviteCode ? <span>{t.fields.inviteCode}: {detail.inviteCode}</span> : null}</div>
       {detail.terminalReason ? <strong>{tournamentTerminalReasonText(detail.terminalReason, messages)}</strong> : null}<p style={s.notice}>{t.detail.moneyNotice}</p></article>
-    <section style={s.card}><h3>{t.fields.participants}</h3>{detail.participants.length ? <ul style={s.list}>{detail.participants.map((participant) => <li key={participant.userId}>{participant.username} — {tournamentParticipantStatusText(participant.status, messages)}</li>)}</ul> : <p>{t.detail.noParticipants}</p>}</section>
+    <section style={s.card}><h3>{t.fields.participants}</h3>{detail.participants.length ? <ul style={s.list}>{detail.participants.map((participant) => <li key={participant.userId}><StoredText>{participant.username}</StoredText> — {tournamentParticipantStatusText(participant.status, messages)}</li>)}</ul> : <p>{t.detail.noParticipants}</p>}</section>
     <div style={s.actions}>{canCancel ? <button style={s.secondary} type="button" onClick={() => { setDialog("cancel"); setActionError(undefined); }}>{t.detail.cancel}</button> : null}{detail.status === "ACTIVE" ? <button style={s.secondary} type="button" onClick={() => { setDialog("terminate"); setActionError(undefined); }}>{t.detail.terminate}</button> : null}</div>
-    {dialog ? <section aria-label={dialog === "terminate" ? t.detail.terminate : t.detail.cancel} style={s.card}><p>{dialog === "terminate" ? t.detail.terminateConfirm : t.detail.cancelConfirm}</p>{(detail.status === "CONFIRMED" || dialog === "terminate") ? <label style={s.field}><span>{t.fields.ownerPin}</span><input autoComplete="off" inputMode="numeric" maxLength={4} style={s.input} type="password" value={pin} onChange={(event) => setPin(event.target.value)} /></label> : null}{dialog === "terminate" ? <label style={s.field}><span>{t.fields.terminationReason}</span><textarea style={s.input} value={reason} onChange={(event) => setReason(event.target.value)} /></label> : null}{actionError ? <p role="alert" style={s.error}>{actionError}</p> : null}<div style={s.actions}><button disabled={pending} style={s.button} type="button" onClick={act}>{dialog === "terminate" ? t.detail.confirmTerminate : t.detail.confirmCancel}</button><button disabled={pending} style={s.secondary} type="button" onClick={() => { setDialog(undefined); setPin(""); setReason(""); }}>{t.detail.keep}</button></div></section> : null}
+    {dialog ? <section aria-label={dialog === "terminate" ? t.detail.terminate : t.detail.cancel} style={s.card}><p>{dialog === "terminate" ? t.detail.terminateConfirm : t.detail.cancelConfirm}</p>{(detail.status === "CONFIRMED" || dialog === "terminate") ? <label style={s.field}><span>{t.fields.ownerPin}</span><input autoComplete="off" inputMode="numeric" maxLength={4} style={s.input} type="password" value={pin} onChange={(event) => setPin(event.target.value)} /></label> : null}{dialog === "terminate" ? <label style={s.field}><span>{t.fields.terminationReason}</span><textarea style={s.input} value={reason} onChange={(event) => setReason(event.target.value)} /></label> : null}{actionError ? <p role="alert" style={s.error}>{actionError}</p> : null}<div style={s.actions}><button disabled={pending} style={s.button} type="button" onClick={() => void act()}>{dialog === "terminate" ? t.detail.confirmTerminate : t.detail.confirmCancel}</button><button disabled={pending} style={s.secondary} type="button" onClick={() => { setDialog(undefined); setPin(""); setReason(""); }}>{t.detail.keep}</button></div></section> : null}
   </section>;
 }

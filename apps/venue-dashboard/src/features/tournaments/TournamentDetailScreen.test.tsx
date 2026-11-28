@@ -20,13 +20,13 @@ function renderDetail(detail: components["schemas"]["VenueTournamentDetail"], po
   return { get, post };
 }
 
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("venue tournament detail", () => {
   it("renders occupied capacity and participant status without inventing a cause", async () => {
     renderDetail(base);
     await screen.findByText(/9\/16/u);
-    expect(screen.getByText(/blocked-player.*Ineligible/u)).toBeTruthy();
+    expect(screen.getByText((_text, element) => element?.tagName === "LI" && element.textContent?.includes("blocked-player — Ineligible") === true)).toBeTruthy();
     expect(screen.getByText(messages.en.tournaments.detail.moneyNotice)).toBeTruthy();
   });
 
@@ -48,6 +48,14 @@ describe("venue tournament detail", () => {
     fireEvent.change(pin, { target: { value: "1234" } }); fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.confirmCancel }));
     await screen.findByText(messages.en.tournaments.errors.network); expect(pin.value).toBe("");
     expect(post.mock.calls[0]![1].body).toEqual({ ownerPassword: "1234" });
+    const firstKey = post.mock.calls[0]![1].params.header["Idempotency-Key"];
+    fireEvent.change(pin, { target: { value: "1234" } }); fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.confirmCancel }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1]![1].params.header["Idempotency-Key"]).toBe(firstKey);
+    await waitFor(() => expect(pin.value).toBe(""));
+    fireEvent.change(pin, { target: { value: "4321" } }); fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.confirmCancel }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    expect(post.mock.calls[2]![1].params.header["Idempotency-Key"]).not.toBe(firstKey);
   });
 
   it("requires PIN and reason for ACTIVE operational termination", async () => {
@@ -58,5 +66,16 @@ describe("venue tournament detail", () => {
     fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.confirmTerminate }));
     await waitFor(() => expect(post).toHaveBeenCalledOnce());
     expect(post.mock.calls[0]![1].body).toEqual({ ownerPassword: "1234", reason: "Power failure" });
+  });
+
+  it("clears the PIN and fails closed when secure fingerprinting is unavailable", async () => {
+    const original = globalThis.crypto;
+    vi.stubGlobal("crypto", { getRandomValues: original.getRandomValues.bind(original), randomUUID: original.randomUUID.bind(original) });
+    const { post } = renderDetail({ ...base, status: "CONFIRMED" });
+    await screen.findByText(/9\/16/u); fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.cancel }));
+    const pin = screen.getByLabelText(messages.en.tournaments.fields.ownerPin) as HTMLInputElement;
+    fireEvent.change(pin, { target: { value: "1234" } }); fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.confirmCancel }));
+    await screen.findByText(messages.en.tournaments.errors.unexpected);
+    expect(pin.value).toBe(""); expect(post).not.toHaveBeenCalled();
   });
 });

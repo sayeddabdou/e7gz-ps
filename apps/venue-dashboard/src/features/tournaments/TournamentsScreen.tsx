@@ -4,6 +4,7 @@ import type { ApiClient } from "../../api";
 import { apiErrorOf } from "../../api";
 import { formatCountdown, formatDateTime, formatMoney } from "../../formatters";
 import { useMessages } from "../../i18n";
+import { StoredText } from "../../components";
 import { createIdempotencyKey } from "../operations";
 import { tournamentStyles as s } from "./styles";
 import { tournamentErrorMessage, tournamentStatusText, tournamentTerminalReasonText } from "./tournamentText";
@@ -13,11 +14,12 @@ type Listing = components["schemas"]["VenueTournamentListing"];
 type CurrentStatus = "WAITING_FOR_PLAYERS" | "CONFIRMED" | "ACTIVE";
 type Tab = "requests" | "current" | "ended";
 
-export function TournamentsScreen({ api, tournamentChangeVersion, soundState, enableSound, onCreate, onOpenTournament }: {
+export function TournamentsScreen({ api, tournamentChangeVersion, soundState, enableSound, syncTournamentRequests, onCreate, onOpenTournament }: {
   api: ApiClient;
   tournamentChangeVersion: number;
   soundState?: "disabled" | "enabled" | "unsupported";
   enableSound?: () => void;
+  syncTournamentRequests?: (ids: Iterable<string>, announceNew: boolean) => void;
   onCreate: () => void;
   onOpenTournament: (id: string) => void;
 }) {
@@ -36,7 +38,7 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const requestVersion = useRef(0);
-  const keys = useRef(new Map<string, string>());
+  const retryKey = useRef<{ signature: string; key: string } | undefined>(undefined);
   const pendingRef = useRef(false);
 
   const query = useMemo(() => tab === "requests"
@@ -56,6 +58,7 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
       }
       setClockOffsetMs(clockOffsetFrom(result.data.meta.serverTime, Date.now()));
       setItems((previous) => cursor ? [...previous, ...result.data!.data.items] : result.data!.data.items);
+      if (query.status === "PENDING_VENUE_APPROVAL") syncTournamentRequests?.(result.data.data.items.map((item) => item.tournamentId), !cursor);
       setNextCursor(result.data.data.nextCursor);
       setError(undefined);
     } catch {
@@ -63,7 +66,7 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
     } finally {
       if (version === requestVersion.current) { setLoading(false); setLoadingMore(false); }
     }
-  }, [api, messages, query, t]);
+  }, [api, messages, query, syncTournamentRequests, t]);
 
   useEffect(() => { const timeout = window.setTimeout(() => { void load(); }, 0); return () => { window.clearTimeout(timeout); requestVersion.current += 1; }; }, [load, tournamentChangeVersion]);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1_000); return () => window.clearInterval(timer); }, []);
@@ -71,8 +74,8 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
   const decide = (item: Listing, action: "approve" | "reject") => {
     if (pendingRef.current) return;
     const signature = `${item.tournamentId}:${action}`;
-    const key = keys.current.get(signature) ?? createIdempotencyKey();
-    keys.current.set(signature, key);
+    const key = retryKey.current?.signature === signature ? retryKey.current.key : createIdempotencyKey();
+    retryKey.current = { signature, key };
     pendingRef.current = true;
     setPendingAction(signature);
     setActionError(undefined);
@@ -98,16 +101,17 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
     <div style={s.tabs}>{(["requests", "current", "ended"] as const).map((name) => <button key={name} style={{ ...s.secondary, ...(tab === name ? s.selected : {}) }} type="button" onClick={() => setTab(name)}>{t.tabs[name]}</button>)}</div>
     {tab === "requests" && soundState === "disabled" ? <button style={s.secondary} type="button" onClick={enableSound}>{t.enableSound}</button> : null}
     {tab === "requests" && soundState === "enabled" ? <p style={s.notice}>{t.soundEnabled}</p> : null}
+    {tab === "requests" && soundState === "unsupported" ? <p style={s.notice}>{t.soundUnsupported}</p> : null}
     {tab === "current" ? <label style={s.field}><span>{t.tabs.current}</span><select style={s.input} value={currentStatus} onChange={(event) => setCurrentStatus(event.target.value as CurrentStatus)}>{(Object.keys(t.currentStatuses) as CurrentStatus[]).map((status) => <option key={status} value={status}>{t.currentStatuses[status]}</option>)}</select></label> : null}
     {actionError ? <p role="alert" style={s.error}>{actionError}</p> : null}
     {loading ? <p role="status">{t.loading}</p> : error ? <div role="alert"><p style={s.error}>{error}</p><button style={s.secondary} type="button" onClick={() => void load()}>{t.retry}</button></div> : items.length === 0 ? <p>{t.empty[tab]}</p> : <ul style={s.list}>{items.map((item) => {
       const remaining = approvalSecondsRemaining(item.approvalExpiresAt, clockOffsetMs, now);
       return <li key={item.tournamentId}><article style={s.card}>
-        <button style={s.secondary} type="button" onClick={() => onOpenTournament(item.tournamentId)}><strong>{item.creatorUsername ?? t.hostTypes.VENUE}</strong></button>
+        <button style={s.secondary} type="button" onClick={() => onOpenTournament(item.tournamentId)}><strong>{item.creatorUsername ? <StoredText>{item.creatorUsername}</StoredText> : t.hostTypes.VENUE}</strong></button>
         <span>{tournamentStatusText(item.status, messages)}</span>
         <span>{t.hostTypes[item.hostType]} · {t.visibility[item.visibility]}</span>
         <span>{t.activities[item.activity]}{item.playMode ? ` · ${t.playModes[item.playMode]}` : ""}</span>
-        <span>{item.roomNames.join(", ")} · {item.capacityOccupiedCount}/{item.capacity}</span>
+        <span>{item.roomNames.map((name, index) => <span key={`${name}-${index}`}><StoredText>{name}</StoredText>{index < item.roomNames.length - 1 ? ", " : ""}</span>)} · {item.capacityOccupiedCount}/{item.capacity}</span>
         <span>{formatDateTime(item.startAt, locale)} – {formatDateTime(item.endAt, locale)}</span>
         <span>{t.fields.venueCost}: {formatMoney(item.venueCost, locale)}</span>
         {item.approvalExpiresAt ? <span>{t.approvalTime}: {formatCountdown(remaining, locale)}</span> : null}
