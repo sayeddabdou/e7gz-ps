@@ -102,6 +102,10 @@ final class EmergencyCommands {
     static final String SUBJECT_TYPE = "EMERGENCY";
     static final String BLOCK_CAUSE = "EMERGENCY";
 
+    /** Every window: a Subject's live Tournaments, whatever their interval (E7-90, {@link Reach#settling}). */
+    private static final Instant BEGINNING = Instant.parse("1970-01-01T00:00:00Z");
+    private static final Instant END_OF_TIME = Instant.parse("9999-01-01T00:00:00Z");
+
     static final String CLOSURE_PROTECTED = ClosureCommands.PROTECTED_ACTION;
     static final String MAINTENANCE_PROTECTED = MaintenanceCommands.OVER_THRESHOLD;
     static final String RESOURCE_PROTECTED = "RESOURCE_DISABLE_REENABLE_ARCHIVE_RESTORE";
@@ -178,8 +182,13 @@ final class EmergencyCommands {
         }
     }
 
-    /** What a cascade over a window reaches, read under the command's locks. */
-    record Reach(List<Live> ending, List<Live> outside, List<LiveTournament> tournaments) {
+    /**
+     * What a cascade over a window reaches, read under the command's locks. {@code settling} is every live Tournament of
+     * the subject whatever its window (E7-90): each one's boundary that is already due is decided before the
+     * Emergency's selling block exists ({@link #settleDueTournamentBoundaries}).
+     */
+    record Reach(List<Live> ending, List<Live> outside, List<LiveTournament> tournaments,
+                 List<LiveTournament> settling) {
 
         /** The venue, the resources, every Online Customer and every Tournament it would write (arch 04 section 2.1). */
         LockSet lockSet(Subject subject, Collection<UUID> venueResources) {
@@ -195,7 +204,7 @@ final class EmergencyCommands {
                     locks.users(row.customerId());
                 }
             });
-            tournaments.forEach(t -> {
+            Stream.concat(tournaments.stream(), settling.stream()).forEach(t -> {
                 locks.tournaments(t.id());
                 locks.resources(t.resourceIds());
             });
@@ -206,7 +215,9 @@ final class EmergencyCommands {
             return Stream.concat(ending.stream(), outside.stream()).allMatch(row ->
                             locks.resources().contains(row.resourceId())
                                     && (row.customerId() == null || locks.users().contains(row.customerId())))
-                    && tournaments.stream().allMatch(t -> locks.tournaments().contains(t.id()));
+                    && Stream.concat(tournaments.stream(), settling.stream())
+                    .allMatch(t -> locks.tournaments().contains(t.id())
+                            && locks.resources().containsAll(t.resourceIds()));
         }
     }
 
@@ -217,7 +228,10 @@ final class EmergencyCommands {
         List<LiveTournament> tournaments = subject.scope() == EmergencyScope.VENUE
                 ? deps.tournaments().liveAtVenue(context, subject.venueId(), from, to)
                 : deps.tournaments().liveOnResources(context, List.of(subject.resourceId()), from, to);
-        return new Reach(ending, outside, tournaments);
+        List<LiveTournament> settling = subject.scope() == EmergencyScope.VENUE
+                ? deps.tournaments().liveAtVenue(context, subject.venueId(), BEGINNING, END_OF_TIME)
+                : deps.tournaments().liveOnResources(context, List.of(subject.resourceId()), BEGINNING, END_OF_TIME);
+        return new Reach(ending, outside, tournaments, settling);
     }
 
     static List<UUID> venueResources(CommandContext context, Deps deps, UUID venueId) {
@@ -345,6 +359,7 @@ final class EmergencyCommands {
         if (!reach.coveredBy(declaration.locks())) {
             throw new StaleLocks();
         }
+        settleDueTournamentBoundaries(context, deps, reach);
         Cascade cascade = cascadeBookings(context, deps, subject, reach, declaration.venueAccountId());
 
         UUID id = UUID.randomUUID();
@@ -462,6 +477,7 @@ final class EmergencyCommands {
             if (!impact.previewToken().equals(previewToken) || !impact.reach().coveredBy(locks)) {
                 throw new ApiException(ApiErrorCode.AFFECTED_SET_CHANGED_REFRESH_PREVIEW);
             }
+            settleDueTournamentBoundaries(context, deps, impact.reach());
             Cascade cascade = cascadeBookings(context, deps, Subject.of(before), impact.reach(), venueAccountId);
             // AWAITING_CONFIRMATION returns to ACTIVE only through a valid extension (guard_emergency_lifecycle)
             context.jdbc().sql("""
@@ -983,6 +999,17 @@ final class EmergencyCommands {
             payload.put("pausedTimers", pausedTimers);
             return payload;
         }
+    }
+
+    /**
+     * Step 0, before anything of the Emergency is written (E7-90): the boundary of any live Tournament of the subject
+     * that is already due - its worker not run yet - is decided first, as of its own instant (FR-AVL-15), whether or not
+     * the Emergency's window reaches the Tournament. A due checkpoint confirms against the rooms as they were, not
+     * against the selling block this command is about to write (which would otherwise refuse the late confirmation);
+     * a reached Tournament then meets the Emergency in the state it is really in, or is no longer live.
+     */
+    private static void settleDueTournamentBoundaries(CommandContext context, Deps deps, Reach reach) {
+        reach.settling().forEach(t -> deps.tournaments().settleDueBoundaries(context, t.id()));
     }
 
     /** Step 1, before the Emergency row: every live booking of the window ended (see the class comment). */

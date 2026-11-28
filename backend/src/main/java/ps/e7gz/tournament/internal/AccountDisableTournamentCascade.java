@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import ps.e7gz.audit.api.AuditActor;
+import ps.e7gz.common.codes.TournamentStatus;
 import ps.e7gz.common.codes.TournamentTerminalReason;
 import ps.e7gz.common.command.CommandContext;
 import ps.e7gz.venue.api.AccountDisableTournaments;
@@ -27,9 +28,11 @@ class AccountDisableTournamentCascade implements AccountDisableTournaments {
             """;
 
     private final Tournaments tournaments;
+    private final TournamentBoundaries boundaries;
 
-    AccountDisableTournamentCascade(Tournaments tournaments) {
+    AccountDisableTournamentCascade(Tournaments tournaments, TournamentBoundaries boundaries) {
         this.tournaments = tournaments;
+        this.boundaries = boundaries;
     }
 
     @Override
@@ -45,11 +48,23 @@ class AccountDisableTournamentCascade implements AccountDisableTournaments {
      * E7-92: each creator is told in the same transaction ({@code TournamentCancelled} with
      * {@code VENUE_ACCOUNT_DISABLED}), so E7-89's notification can say the request ended without blaming the Venue's
      * silence (FR-TRN-18).
+     *
+     * <p>E7-90: a request whose approval window has already passed (T7 not run yet) expired at its deadline, before the
+     * disable (FR-TRN-10, FR-AVL-15): it is settled first - VENUE_DID_NOT_APPROVE_TOURNAMENT_IN_TIME as of the deadline,
+     * its creator told by the expiry - and is not cancelled again. Without it the database refused the disable
+     * ({@code tournament.guard_tournament_due_boundary}).
      */
     @Override
     public void cancel(CommandContext command, List<UUID> tournamentIds) {
         TournamentTerminalReason reason = TournamentTerminalReason.VENUE_ACCOUNT_DISABLED;
         for (UUID id : List.copyOf(tournamentIds)) {
+            if (tournaments.current(command, id).isEmpty()) {
+                throw new IllegalArgumentException("No Tournament " + id);
+            }
+            boundaries.settle(command, id);
+            if (tournaments.current(command, id).orElseThrow().status() != TournamentStatus.PENDING_VENUE_APPROVAL) {
+                continue;                                        // the approval deadline decided it first
+            }
             // its TournamentCancelled and admin alert are written by Tournaments.cancelled (E7-89)
             tournaments.cancelled(command, id, reason, AuditActor.system(), command.commandNow())
                     .orElseThrow(() -> new IllegalStateException(

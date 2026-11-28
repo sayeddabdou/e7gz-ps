@@ -30,6 +30,15 @@ class TournamentApprovalExpiryHandler implements CommandJobHandler {
         return Tournaments.APPROVAL_EXPIRY;
     }
 
+    /**
+     * E7-90: its due time is the Tournament's boundary, immutable in the database
+     * ({@code tournament.guard_tournament_scheduled_job}); a failed attempt is retried at the same due time.
+     */
+    @Override
+    public boolean dueTimeFixed() {
+        return true;
+    }
+
     /** Ending a request the Venue already received, not new marketplace activity (ADR-022). */
     @Override
     public EligibilityCategory eligibilityCategory() {

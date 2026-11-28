@@ -414,6 +414,19 @@ No table, column, constraint, trigger or grant changes; `tr_05_booking_ban_eligi
 
 - Tests: `CustomerReviewBlockHttpTest` (A blocks B: A sees no Review by B on any Venue, C still sees them and the rating is the same; after the unblock A sees them again; blocking is idempotent, a self-block is refused, the list and the unblock); `ReviewAuthorBlockDbTest` (the guard: no delete, no second open block, no change after the unblock, no write outside a command); `MigrationSafetyTest` (the seeded blocks survive); the `.dbm`/migration identity check in `MigrationFilesTest`.
 
+### v1.1.48 — an Emergency in force at the checkpoint or the start fails it (E7-90, 28 Nov 2026)
+
+**Why.** E7-90's reachability tests found a Tournament checkpoint that could neither confirm nor cancel. `tournament.highest_current_cancellation_reason` counted a Resource Emergency on an assigned room, or a Venue Emergency, only when its declared period overlapped the Tournament's interval. An Emergency in force at the checkpoint (`startAt - 1h`) but expected to end before `startAt` was therefore no cause, while its selling block made `tournament.assert_resources_operational` refuse the confirmation; the same at `startAt` for an Emergency AWAITING_CONFIRMATION past its expected end. The timer failed and was retried until the Emergency ended, against FR-TRN-16 ("never remains in WAITING_FOR_PLAYERS after a failed mandatory checkpoint"). **Product Owner decision F3 (27 Nov 2026):** read FR-TRN-15 literally - any selling block at the checkpoint fails it, and the Tournament is cancelled with the applicable emergency reason. `.dbm` block `v1_1_48_tournament_boundary_emergency_in_force` = Flyway `V202611281200__tournament_boundary_emergency_in_force.sql`, byte for byte. **Waiting for the Product Owner's review.**
+
+| Object | Change |
+|---|---|
+| `tournament.highest_current_cancellation_reason` | V1 (v1.1.27) definition, plus: when it decides the checkpoint (from WAITING_FOR_PLAYERS at or after `checkpointAt`) or the start (from CONFIRMED at or after `startAt`) - both evaluated as of that boundary - a Resource Emergency on an assigned room or a Venue Emergency in force at the boundary counts whatever its declared period, so the boundary cancels with RESOURCE_EMERGENCY_OUTAGE or EMERGENCY_CLOSURE by the frozen priority (FR-TRN-31). Every other evaluation (creation, approval, explicit cancellations, an ACTIVE Tournament's remaining rooms) is unchanged |
+
+**Existing data.** No table, column, constraint, index, trigger or grant changes; rows already stored are not touched (a Tournament already decided keeps its outcome); no backfill and no upgrade seed.
+
+- Tests: `TournamentReasonPriorityIntegrationTest` (a short outage or venue emergency in force at the checkpoint cancels it with its reason, through the real deadline worker; the resolver's every-pair table); the `.dbm`/migration identity and changed-lines checks in `MigrationFilesTest`.
+- The same E7-90 work fixes two application paths with no schema change: a Venue Emergency Closure, a Venue Account disable and an Owner Review entry now settle a Tournament boundary that is already due (its worker not run yet) before writing their cause (`TournamentCascades.settleDueBoundaries`), and the deadline worker records a failed Tournament timer without moving its due time, which this model keeps fixed (`tournament.guard_tournament_scheduled_job`, the aggregate's timer checks).
+
 ## Product Owner decisions (26 Sep 2026)
 
 A1 overlapping Maintenance allowed · A2 booking horizon is a deployment setting, default 120 days · A4 rate-limit table approved · A5 reports FR-AUD-11/12 at launch · A6 venue alerts = live + Web Push + audible alert · A8 configurable = fees and points only · A9 Venue never returns to ONBOARDING · A10 login limits stored as `LOGIN` rate-limit rows · A11 read-only customer wallet screen (PCR-004, no DB change) · review self-reporting allowed, duplicate open reports blocked.
