@@ -312,7 +312,7 @@ class TournamentReasonPriorityIntegrationTest extends TournamentScenarioTest {
     /**
      * PO decision F3 (27 Nov 2026), FR-TRN-15, FR-TRN-16: a Resource Emergency in force at the checkpoint fails it even
      * though it is expected to end before the start - CANCELLED / RESOURCE_EMERGENCY_OUTAGE by the real deadline worker,
-     * as of checkpointAt, holds released. (Before v1.1.47 the checkpoint could neither confirm nor cancel.) The outage
+     * as of checkpointAt, holds released. (Before v1.1.48 the checkpoint could neither confirm nor cancel.) The outage
      * and its selling block are planted as the history a declaration an hour earlier leaves: a Tournament cannot be made
      * with its checkpoint less than an hour away.
      */

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- E7-90 / physical model v1.1.47 — an Emergency in force at the checkpoint or the start fails it (FR-TRN-15,
+-- E7-90 / physical model v1.1.48 — an Emergency in force at the checkpoint or the start fails it (FR-TRN-15,
 -- FR-TRN-16, FR-TRN-17; Product Owner decision F3, 27 Nov 2026). For Product Owner review.
 --
 -- Before: tournament.highest_current_cancellation_reason counted a Resource Emergency on an assigned room, or a Venue
