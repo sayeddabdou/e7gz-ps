@@ -1,16 +1,17 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { components } from "@e7gz/api-client";
 import type { ApiClient } from "../../api";
 import { messages, MessagesContext } from "../../i18n";
 import { TournamentsScreen } from "./TournamentsScreen";
 
-const listing = {
+const listing: components["schemas"]["VenueTournamentListing"] = {
   activity: "PLAYSTATION", approvalExpiresAt: "2026-11-28T12:01:05Z", businessDate: "2026-11-28",
   capacity: 16, capacityOccupiedCount: 9, checkpointAt: "2026-11-28T11:45:00Z", creatorUsername: "player01",
   endAt: "2026-11-28T14:00:00Z", hostType: "PLAYER", playMode: "SINGLE", roomNames: ["Room 1"],
   startAt: "2026-11-28T12:00:00Z", status: "PENDING_VENUE_APPROVAL", terminalReason: null,
   tournamentId: "t-1", venueCost: { amount: "300.00", currency: "EGP" }, visibility: "PUBLIC",
-} as const;
+};
 
 const response = (items = [listing], nextCursor: string | null = null) => ({
   data: { data: { items, nextCursor }, meta: { correlationId: "c-1", serverTime: "2026-11-28T12:00:00Z" } },
@@ -54,6 +55,7 @@ describe("venue tournament lists", () => {
     const ended = { ...listing, creatorUsername: "ended-player", status: "COMPLETED", approvalExpiresAt: null } as const;
     const get = vi.fn().mockReturnValueOnce(old).mockResolvedValueOnce(response([ended]));
     view({ GET: get, POST: vi.fn() } as unknown as ApiClient);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.tabs.ended }));
     await screen.findByText("ended-player");
     resolveOld?.(response());

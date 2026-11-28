@@ -21,8 +21,9 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
   onCreate: () => void;
   onOpenTournament: (id: string) => void;
 }) {
-  const t = useMessages().tournaments;
-  const locale = useMessages().locale;
+  const messages = useMessages();
+  const t = messages.tournaments;
+  const locale = messages.locale;
   const [tab, setTab] = useState<Tab>("requests");
   const [currentStatus, setCurrentStatus] = useState<CurrentStatus>("WAITING_FOR_PLAYERS");
   const [items, setItems] = useState<Listing[]>([]);
@@ -45,12 +46,12 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
 
   const load = useCallback(async (cursor?: string) => {
     const version = ++requestVersion.current;
-    cursor ? setLoadingMore(true) : setLoading(true);
+    if (cursor) setLoadingMore(true); else setLoading(true);
     try {
       const result = await api.GET("/api/v1/venue/tournaments", { params: { query: { ...query, ...(cursor ? { cursor } : {}) } } });
       if (version !== requestVersion.current) return;
       if (!result.data) {
-        setError(tournamentErrorMessage(apiErrorOf(result.error).code, useMessagesUnsafe));
+        setError(tournamentErrorMessage(apiErrorOf(result.error).code, messages));
         return;
       }
       setClockOffsetMs(clockOffsetFrom(result.data.meta.serverTime, Date.now()));
@@ -62,14 +63,9 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
     } finally {
       if (version === requestVersion.current) { setLoading(false); setLoadingMore(false); }
     }
-  // Messages are stable within a language render; route remounts after a language switch.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, query, t]);
+  }, [api, messages, query, t]);
 
-  const messages = useMessages();
-  const useMessagesUnsafe = messages;
-
-  useEffect(() => { void load(); return () => { requestVersion.current += 1; }; }, [load, tournamentChangeVersion]);
+  useEffect(() => { const timeout = window.setTimeout(() => { void load(); }, 0); return () => { window.clearTimeout(timeout); requestVersion.current += 1; }; }, [load, tournamentChangeVersion]);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1_000); return () => window.clearInterval(timer); }, []);
 
   const decide = (item: Listing, action: "approve" | "reject") => {
