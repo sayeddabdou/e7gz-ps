@@ -23,7 +23,7 @@ import ps.e7gz.common.web.ApiError;
 import ps.e7gz.common.web.DataResponse;
 import ps.e7gz.common.web.OpenApiConfig;
 import ps.e7gz.common.web.RateView;
-import ps.e7gz.common.web.ReportPeriod;
+import ps.e7gz.common.validation.ReportPeriod;
 import ps.e7gz.common.web.ResponseMetaFactory;
 
 /**

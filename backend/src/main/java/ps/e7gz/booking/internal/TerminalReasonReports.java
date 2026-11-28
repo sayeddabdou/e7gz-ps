@@ -15,7 +15,7 @@ import ps.e7gz.common.command.CommandScope;
 import ps.e7gz.common.command.EligibilityCategory;
 import ps.e7gz.common.command.LockSet;
 import ps.e7gz.common.correlation.CorrelationId;
-import ps.e7gz.common.web.ReportPeriod;
+import ps.e7gz.common.validation.ReportPeriod;
 
 /**
  * The terminal-reason distribution (FR-AUD-11; PRD §4.2 G3; arch 11 §5.2; E7-104 D1-D3): the terminal bookings -

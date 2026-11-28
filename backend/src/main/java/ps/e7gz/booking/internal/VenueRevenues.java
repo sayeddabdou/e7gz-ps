@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.stereotype.Component;
-import ps.e7gz.venue.api.VenueAccountVenues;
 import ps.e7gz.booking.api.VenueRevenue;
 import ps.e7gz.common.command.Command;
 import ps.e7gz.common.command.CommandContext;
@@ -12,7 +11,8 @@ import ps.e7gz.common.command.CommandScope;
 import ps.e7gz.common.command.CommandRunner;
 import ps.e7gz.common.command.EligibilityCategory;
 import ps.e7gz.common.command.LockSet;
-import ps.e7gz.common.web.ReportPeriod;
+import ps.e7gz.common.validation.ReportPeriod;
+import ps.e7gz.venue.api.VenueAccountVenues;
 
 /**
  * The Revenue page of the Venue Dashboard (FR-VEN-36, FR-AUD-08; the E7-39 carry-forward in E7-104) for the signed-in

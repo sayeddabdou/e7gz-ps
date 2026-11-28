@@ -319,6 +319,47 @@
         ],
         "type": "object"
       },
+      "AdminAttendanceReport": {
+        "properties": {
+          "from": {
+            "example": "2027-01-01",
+            "format": "date",
+            "type": "string"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/AttendanceReportFigures",
+            "description": "Every venue in the report together."
+          },
+          "to": {
+            "example": "2027-01-31",
+            "format": "date",
+            "type": "string"
+          },
+          "venueId": {
+            "description": "The venue filter; null for every venue.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "venues": {
+            "description": "By venue name, then id.",
+            "items": {
+              "$ref": "#/components/schemas/VenueAttendanceReport"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "overall",
+          "to",
+          "venueId",
+          "venues"
+        ],
+        "type": "object"
+      },
       "AdminBan": {
         "properties": {
           "activatedAt": {
@@ -1462,6 +1503,88 @@
         },
         "required": [
           "resolutionNote"
+        ],
+        "type": "object"
+      },
+      "AdminTerminalReasonReport": {
+        "properties": {
+          "causes": {
+            "description": "The four causes, always in this order.",
+            "items": {
+              "$ref": "#/components/schemas/TerminalReasonCauseCount"
+            },
+            "type": "array"
+          },
+          "completed": {
+            "example": 6,
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "example": "2027-01-01",
+            "format": "date",
+            "type": "string"
+          },
+          "noShow": {
+            "example": 1,
+            "format": "int64",
+            "type": "integer"
+          },
+          "operationallyCausedRate": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "OPERATIONAL + PLATFORM ÷ all terminal bookings (PRD §4.2)."
+          },
+          "reasoned": {
+            "description": "REJECTED and CANCELLED, each with its reason.",
+            "example": 8,
+            "format": "int64",
+            "type": "integer"
+          },
+          "reasons": {
+            "description": "Every reason, zero or not, in the reason enum's order.",
+            "items": {
+              "$ref": "#/components/schemas/TerminalReasonCount"
+            },
+            "type": "array"
+          },
+          "terminalBookings": {
+            "description": "COMPLETED + NO_SHOW + REJECTED + CANCELLED.",
+            "example": 15,
+            "format": "int64",
+            "type": "integer"
+          },
+          "to": {
+            "example": "2027-01-31",
+            "format": "date",
+            "type": "string"
+          },
+          "unreasoned": {
+            "description": "REJECTED or CANCELLED without a reason - target zero (PRD §4.2).",
+            "example": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "venueId": {
+            "description": "The venue filter; null for every venue.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "causes",
+          "completed",
+          "from",
+          "noShow",
+          "operationallyCausedRate",
+          "reasoned",
+          "reasons",
+          "terminalBookings",
+          "to",
+          "unreasoned",
+          "venueId"
         ],
         "type": "object"
       },
@@ -2690,6 +2813,53 @@
         ],
         "type": "string"
       },
+      "AttendanceReportFigures": {
+        "properties": {
+          "attendedOfReachedActive": {
+            "description": "Of those, ATTENDED now.",
+            "example": 4,
+            "format": "int64",
+            "type": "integer"
+          },
+          "checkInCaptureRate": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "ATTENDED ÷ bookings that reached ACTIVE (PRD §4.2)."
+          },
+          "reachedActive": {
+            "description": "Online bookings that reached ACTIVE.",
+            "example": 8,
+            "format": "int64",
+            "type": "integer"
+          },
+          "resolved": {
+            "example": 8,
+            "format": "int64",
+            "type": "integer"
+          },
+          "results": {
+            "description": "The five results, always in this order; share ÷ resolved.",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceResultCount"
+            },
+            "type": "array"
+          },
+          "unresolved": {
+            "description": "No result yet, or no attendance record yet.",
+            "example": 3,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attendedOfReachedActive",
+          "checkInCaptureRate",
+          "reachedActive",
+          "resolved",
+          "results",
+          "unresolved"
+        ],
+        "type": "object"
+      },
       "AttendanceResult": {
         "enum": [
           "ATTENDED",
@@ -2699,6 +2869,28 @@
           "NOT_APPLICABLE"
         ],
         "type": "string"
+      },
+      "AttendanceResultCount": {
+        "properties": {
+          "count": {
+            "example": 4,
+            "format": "int64",
+            "type": "integer"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AttendanceResult"
+          },
+          "share": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "÷ resolved records."
+          }
+        },
+        "required": [
+          "count",
+          "result",
+          "share"
+        ],
+        "type": "object"
       },
       "BanInstanceStatus": {
         "enum": [
@@ -5419,6 +5611,21 @@
         ],
         "type": "object"
       },
+      "DataResponseAdminAttendanceReport": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAttendanceReport"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "DataResponseAdminBan": {
         "properties": {
           "data": {
@@ -5573,6 +5780,21 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/AdminReviewReport"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "DataResponseAdminTerminalReasonReport": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminTerminalReasonReport"
           },
           "meta": {
             "$ref": "#/components/schemas/ResponseMeta"
@@ -6931,6 +7153,21 @@
         ],
         "type": "object"
       },
+      "DataResponseVenueRevenueReport": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/VenueRevenueReport"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "DataResponseVenueReviewsPage": {
         "properties": {
           "data": {
@@ -7696,6 +7933,35 @@
         ],
         "type": "string"
       },
+      "Rate": {
+        "properties": {
+          "denominator": {
+            "example": 3,
+            "format": "int64",
+            "type": "integer"
+          },
+          "numerator": {
+            "example": 1,
+            "format": "int64",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "numerator ÷ denominator × 100, two places, HALF_UP; null when the denominator is 0.",
+            "example": "33.33",
+            "pattern": "^\\d{1,3}\\.\\d{2}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "denominator",
+          "numerator",
+          "percent"
+        ],
+        "type": "object"
+      },
       "RecoverDeliveryRequest": {
         "properties": {
           "reason": {
@@ -7781,6 +8047,79 @@
           "TOURNAMENT_HOLD",
           "MAINTENANCE",
           "CLOSURE"
+        ],
+        "type": "string"
+      },
+      "TerminalReasonCause": {
+        "enum": [
+          "CUSTOMER",
+          "VENUE",
+          "OPERATIONAL",
+          "PLATFORM"
+        ],
+        "type": "string"
+      },
+      "TerminalReasonCauseCount": {
+        "properties": {
+          "cause": {
+            "$ref": "#/components/schemas/TerminalReasonCause"
+          },
+          "count": {
+            "example": 2,
+            "format": "int64",
+            "type": "integer"
+          },
+          "share": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "÷ all terminal bookings."
+          }
+        },
+        "required": [
+          "cause",
+          "count",
+          "share"
+        ],
+        "type": "object"
+      },
+      "TerminalReasonCount": {
+        "properties": {
+          "cause": {
+            "$ref": "#/components/schemas/TerminalReasonCause"
+          },
+          "count": {
+            "example": 2,
+            "format": "int64",
+            "type": "integer"
+          },
+          "group": {
+            "$ref": "#/components/schemas/TerminalReasonGroup",
+            "description": "v5.0 §33.2."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/BookingTerminalReason"
+          },
+          "share": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "÷ all terminal bookings."
+          }
+        },
+        "required": [
+          "cause",
+          "count",
+          "group",
+          "reason",
+          "share"
+        ],
+        "type": "object"
+      },
+      "TerminalReasonGroup": {
+        "enum": [
+          "CUSTOMER",
+          "VENUE",
+          "OPERATIONAL_INTERRUPTION",
+          "PLATFORM_SYSTEM",
+          "TRUST_ACCOUNT",
+          "ADMIN"
         ],
         "type": "string"
       },
@@ -7874,6 +8213,33 @@
         ],
         "type": "string"
       },
+      "VenueActivityRevenue": {
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/Activity"
+          },
+          "manual": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "online": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "tournament": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": [
+          "activity",
+          "manual",
+          "online",
+          "total",
+          "tournament"
+        ],
+        "type": "object"
+      },
       "VenueAffectedReservation": {
         "properties": {
           "bookingId": {
@@ -7964,6 +8330,27 @@
           "latePresentAt",
           "noShowAt",
           "status"
+        ],
+        "type": "object"
+      },
+      "VenueAttendanceReport": {
+        "properties": {
+          "attendance": {
+            "$ref": "#/components/schemas/AttendanceReportFigures"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "venueName": {
+            "example": "Level Up Nasr City",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attendance",
+          "venueId",
+          "venueName"
         ],
         "type": "object"
       },
@@ -9394,7 +9781,7 @@
         "properties": {
           "monthRevenue": {
             "$ref": "#/components/schemas/Money",
-            "description": "COMPLETED bookings from the first business date of this month to today."
+            "description": "COMPLETED bookings and tournaments from the first business date of this month to today."
           },
           "pendingRequests": {
             "description": "PENDING requests waiting for the venue's answer (FR-VEN-34).",
@@ -9410,7 +9797,7 @@
           },
           "todayRevenue": {
             "$ref": "#/components/schemas/Money",
-            "description": "COMPLETED bookings on today's business date."
+            "description": "COMPLETED bookings and tournaments on today's business date."
           }
         },
         "required": [
@@ -9805,6 +10192,56 @@
         },
         "required": [
           "ownerPassword"
+        ],
+        "type": "object"
+      },
+      "VenueRevenueReport": {
+        "properties": {
+          "byActivity": {
+            "description": "With breakdown=activity only: each activity with revenue in range, in the order PLAYSTATION, BILLIARDS, PING_PONG; null without it.",
+            "items": {
+              "$ref": "#/components/schemas/VenueActivityRevenue"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "from": {
+            "example": "2027-01-01",
+            "format": "date",
+            "type": "string"
+          },
+          "manual": {
+            "$ref": "#/components/schemas/Money",
+            "description": "COMPLETED manual bookings."
+          },
+          "online": {
+            "$ref": "#/components/schemas/Money",
+            "description": "COMPLETED online bookings."
+          },
+          "to": {
+            "example": "2027-01-31",
+            "format": "date",
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Money",
+            "description": "online + manual + tournament."
+          },
+          "tournament": {
+            "$ref": "#/components/schemas/Money",
+            "description": "COMPLETED tournaments."
+          }
+        },
+        "required": [
+          "byActivity",
+          "from",
+          "manual",
+          "online",
+          "to",
+          "total",
+          "tournament"
         ],
         "type": "object"
       },
@@ -18756,6 +19193,538 @@
         "summary": "Invalidate a referral: INVALID (FR-PTS-09)",
         "tags": [
           "admin-loyalty"
+        ]
+      }
+    },
+    "/api/v1/admin/reports/attendance": {
+      "get": {
+        "description": "ONLINE bookings whose stored businessDate is in [from, to], both inclusive, at most 366 days (a Manual Booking has no attendance actions). The mix is the current attendance result over resolved records; the capture rate is ATTENDED ÷ bookings that reached ACTIVE (PRD §4.2). Venues with at least one online booking in range, by name. An unknown venueId gives an empty report.",
+        "operationId": "adminGetAttendanceReport",
+        "parameters": [
+          {
+            "description": "First business date, inclusive.",
+            "example": "2027-01-01",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last business date, inclusive.",
+            "example": "2027-01-31",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this venue.",
+            "in": "query",
+            "name": "venueId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataResponseAdminAttendanceReport"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: VALIDATION_FAILED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "UNAUTHENTICATED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: UNAUTHENTICATED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "FORBIDDEN"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: FORBIDDEN",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "RATE_LIMITED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: RATE_LIMITED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnexpectedErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected failure: only the correlation ID, never a code or message.",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Attendance mix and check-in capture rate per venue (FR-AUD-12)",
+        "tags": [
+          "admin-reports"
+        ]
+      }
+    },
+    "/api/v1/admin/reports/terminal-reasons": {
+      "get": {
+        "description": "Terminal bookings - COMPLETED, NO_SHOW, REJECTED, CANCELLED, online and manual - whose stored businessDate is in [from, to], both inclusive, at most 366 days. Every reason is listed with its v5.0 §33.2 group and its cause (CUSTOMER, VENUE, OPERATIONAL, PLATFORM); every share is over all terminal bookings (PRD §4.2). An unknown venueId gives an empty report.",
+        "operationId": "adminGetTerminalReasonReport",
+        "parameters": [
+          {
+            "description": "First business date, inclusive.",
+            "example": "2027-01-01",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last business date, inclusive.",
+            "example": "2027-01-31",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this venue's bookings.",
+            "in": "query",
+            "name": "venueId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataResponseAdminTerminalReasonReport"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: VALIDATION_FAILED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "UNAUTHENTICATED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: UNAUTHENTICATED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "FORBIDDEN"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: FORBIDDEN",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "RATE_LIMITED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: RATE_LIMITED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnexpectedErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected failure: only the correlation ID, never a code or message.",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Why bookings end: the terminal-reason distribution (FR-AUD-11)",
+        "tags": [
+          "admin-reports"
         ]
       }
     },
@@ -62684,7 +63653,7 @@
     },
     "/api/v1/venue/overview": {
       "get": {
-        "description": "For the signed-in account's own venue. Today and this month are business dates in the venue's time zone (arch 04 §4.3). Revenue counts only COMPLETED bookings, online and manual (tournament revenue joins in Sprint 6); CONFIRMED, ACTIVE and every cancelled or rejected booking count nothing (PO decision 6 Oct 2026). No payment method, cash/card split or reconciliation field (FR-VEN-36). Every number comes from here: the Dashboard sums nothing.",
+        "description": "For the signed-in account's own venue. Today and this month are business dates in the venue's time zone (arch 04 §4.3). Revenue counts COMPLETED bookings, online and manual, and COMPLETED tournaments (E7-104); CONFIRMED, ACTIVE and every cancelled or rejected one count nothing (PO decision 6 Oct 2026). No payment method, cash/card split or reconciliation field (FR-VEN-36). Every number comes from here: the Dashboard sums nothing.",
         "operationId": "venueGetOverview",
         "parameters": [
           {
@@ -68743,6 +69712,274 @@
         "summary": "Restore — Owner Password (FR-VEN-03)",
         "tags": [
           "venue-resources"
+        ]
+      }
+    },
+    "/api/v1/venue/revenue": {
+      "get": {
+        "description": "COMPLETED bookings (their venue price, never the Booking Fee) and COMPLETED tournaments (their stored venue cost) whose stored businessDate is in [from, to], both inclusive, at most 366 days (PO decision 6 Oct 2026; FR-TRN-30). With breakdown=activity, byActivity lists each activity that has revenue in range. No payment method, cash/card split or reconciliation field. Every number comes from here: the Dashboard sums nothing.",
+        "operationId": "venueGetRevenue",
+        "parameters": [
+          {
+            "description": "First business date, inclusive.",
+            "example": "2027-01-01",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last business date, inclusive.",
+            "example": "2027-01-31",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "activity: add the per-activity breakdown.",
+            "in": "query",
+            "name": "breakdown",
+            "required": false,
+            "schema": {
+              "enum": [
+                "activity"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataResponseVenueRevenueReport"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: VALIDATION_FAILED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "UNAUTHENTICATED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: UNAUTHENTICATED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "FORBIDDEN"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: FORBIDDEN",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "RATE_LIMITED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: RATE_LIMITED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnexpectedErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected failure: only the correlation ID, never a code or message.",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Online, manual and tournament revenue over business dates (FR-VEN-36)",
+        "tags": [
+          "venue-overview"
         ]
       }
     },

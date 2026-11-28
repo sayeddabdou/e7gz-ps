@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import ps.e7gz.common.codes.BookingTerminalReason;
-import ps.e7gz.common.web.ReportPeriod;
+import ps.e7gz.common.validation.ReportPeriod;
 
 /** E7-104 (D9): the FR-AUD-11 gauges carry the last published report; NaN before the first run. */
 class TerminalReasonMetricsTest {

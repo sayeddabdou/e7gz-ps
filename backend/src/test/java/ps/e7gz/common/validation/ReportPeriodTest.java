@@ -1,4 +1,4 @@
-package ps.e7gz.common.web;
+package ps.e7gz.common.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -1,4 +1,4 @@
-package ps.e7gz.booking.api;
+package ps.e7gz.tournament.api;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -8,9 +8,8 @@ import ps.e7gz.common.command.CommandContext;
 import ps.e7gz.common.money.Money;
 
 /**
- * Port: a Venue's tournament revenue, for {@link VenueRevenue} (FR-VEN-36, FR-AUD-08/09, FR-TRN-30; E7-104 D11).
- * Declared here and implemented by the Tournament module, which owns {@code tournament.tournament} and already
- * depends on this module's {@code api}, so Booking never depends on Tournament (CLAUDE.md §3, E7-56 pattern).
+ * A Venue's tournament revenue, for the Booking module's {@code VenueRevenue} (FR-VEN-36, FR-AUD-08/09, FR-TRN-30;
+ * E7-104 D11).
  */
 public interface TournamentRevenue {
 

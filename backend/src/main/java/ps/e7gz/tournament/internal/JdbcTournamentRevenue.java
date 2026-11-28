@@ -6,10 +6,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
-import ps.e7gz.booking.api.TournamentRevenue;
 import ps.e7gz.common.codes.Activity;
 import ps.e7gz.common.command.CommandContext;
 import ps.e7gz.common.money.Money;
+import ps.e7gz.tournament.api.TournamentRevenue;
 
 /**
  * {@link TournamentRevenue} over {@code tournament.tournament}: the stored venue cost becomes revenue on its

@@ -8,7 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import ps.e7gz.common.web.ReportPeriod;
+import ps.e7gz.common.validation.ReportPeriod;
 import ps.e7gz.inventory.availability.api.BusinessDates;
 import ps.e7gz.scheduling.api.Recurrence;
 import ps.e7gz.scheduling.api.RecurringJob;

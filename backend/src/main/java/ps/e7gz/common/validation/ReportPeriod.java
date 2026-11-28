@@ -1,4 +1,4 @@
-package ps.e7gz.common.web;
+package ps.e7gz.common.validation;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;

@@ -17,7 +17,7 @@ import ps.e7gz.common.command.CommandScope;
 import ps.e7gz.common.command.EligibilityCategory;
 import ps.e7gz.common.command.LockSet;
 import ps.e7gz.common.correlation.CorrelationId;
-import ps.e7gz.common.web.ReportPeriod;
+import ps.e7gz.common.validation.ReportPeriod;
 
 /**
  * The attendance mix and the check-in capture rate per venue (FR-AUD-12; PRD §4.2 G4; arch 11 §5.2 R3; E7-104 D4-D7).

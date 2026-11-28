@@ -1,16 +1,18 @@
 package ps.e7gz.booking.internal;
 
-import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.ToDoubleFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import ps.e7gz.common.codes.BookingTerminalReason;
+import ps.e7gz.common.observability.ReportGauges;
+import ps.e7gz.common.observability.ReportGauges.Ratio;
 
 /**
  * The FR-AUD-11 business metrics (NFR-27, arch 11 §5.2 G3; E7-104 D9): gauges that show the last report the metrics
  * job published, NaN until its first run. The numbers stay derivable from the database, so a metrics outage never
- * loses them; the exact figures are the admin report's ({@code GET /admin/reports/terminal-reasons}). A gauge is a
- * double by nature, so the rate here is for dashboards only.
+ * loses them; the exact figures are the admin report's ({@code GET /admin/reports/terminal-reasons}).
  */
 public class TerminalReasonMetrics {
 
@@ -19,20 +21,20 @@ public class TerminalReasonMetrics {
     private final AtomicReference<TerminalReasonReports.Report> last = new AtomicReference<>();
 
     public TerminalReasonMetrics(MeterRegistry registry) {
-        gauge(registry, PREFIX + ".bookings", "Terminal bookings in the window", r -> r.terminal());
-        gauge(registry, PREFIX + ".unreasoned", "Terminal bookings without a reason - target zero",
-                r -> r.unreasoned());
-        gauge(registry, PREFIX + ".operational_rate", "Operational and platform causes ÷ terminal bookings, percent",
-                r -> r.terminal() == 0 ? Double.NaN : 100.0 * r.operationallyCaused() / r.terminal());
+        ReportGauges.count(registry, PREFIX + ".bookings", "Terminal bookings in the window", Tags.empty(),
+                of(TerminalReasonReports.Report::terminal));
+        ReportGauges.count(registry, PREFIX + ".unreasoned", "Terminal bookings without a reason - target zero",
+                Tags.empty(), of(TerminalReasonReports.Report::unreasoned));
+        ReportGauges.percent(registry, PREFIX + ".operational_rate",
+                "Operational and platform causes ÷ terminal bookings, percent", Tags.empty(),
+                of(r -> new Ratio(r.operationallyCaused(), r.terminal())));
         for (TerminalReasonCause cause : TerminalReasonCause.values()) {
-            Gauge.builder(PREFIX + ".by_cause", this, m -> m.value(r -> r.count(cause)))
-                    .description("Terminal bookings of this FR-AUD-11 cause").tag("cause", cause.name())
-                    .register(registry);
+            ReportGauges.count(registry, PREFIX + ".by_cause", "Terminal bookings of this FR-AUD-11 cause",
+                    Tags.of("cause", cause.name()), of(r -> r.count(cause)));
         }
         for (BookingTerminalReason reason : BookingTerminalReason.values()) {
-            Gauge.builder(PREFIX + ".by_reason", this, m -> m.value(r -> r.byReason().get(reason)))
-                    .description("Terminal bookings with this reason").tag("reason", reason.name())
-                    .register(registry);
+            ReportGauges.count(registry, PREFIX + ".by_reason", "Terminal bookings with this reason",
+                    Tags.of("reason", reason.name()), of(r -> r.byReason().get(reason)));
         }
     }
 
@@ -40,13 +42,11 @@ public class TerminalReasonMetrics {
         last.set(report);
     }
 
-    private void gauge(MeterRegistry registry, String name, String description,
-                       ToDoubleFunction<TerminalReasonReports.Report> value) {
-        Gauge.builder(name, this, m -> m.value(value)).description(description).register(registry);
-    }
-
-    private double value(ToDoubleFunction<TerminalReasonReports.Report> value) {
-        TerminalReasonReports.Report report = last.get();
-        return report == null ? Double.NaN : value.applyAsDouble(report);
+    /** The value of the last report, null before the first. */
+    private <T> Supplier<T> of(Function<TerminalReasonReports.Report, T> value) {
+        return () -> {
+            TerminalReasonReports.Report report = last.get();
+            return report == null ? null : value.apply(report);
+        };
     }
 }

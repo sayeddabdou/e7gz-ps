@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import ps.e7gz.common.codes.AttendanceResult;
-import ps.e7gz.common.web.ReportPeriod;
+import ps.e7gz.common.validation.ReportPeriod;
 
 /** E7-104 (D9): the FR-AUD-12 gauges, overall and per venue, carry the last published report. */
 class AttendanceMetricsTest {
