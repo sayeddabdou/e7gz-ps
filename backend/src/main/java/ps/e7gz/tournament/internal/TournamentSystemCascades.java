@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import ps.e7gz.audit.api.AuditActor;
-import ps.e7gz.common.codes.ActorType;
 import ps.e7gz.common.codes.TournamentResourceRemovalCause;
 import ps.e7gz.common.codes.TournamentStatus;
 import ps.e7gz.common.codes.TournamentTerminalReason;
@@ -113,15 +112,11 @@ class TournamentSystemCascades implements TournamentCascades {
         return ResourceLoss.CONTINUES;
     }
 
-    /** SYSTEM, holds released now, the Creator of a Player-hosted Tournament told; false when already terminal. */
+    /** SYSTEM, holds released now ({@link Tournaments#cancelled} writes the event and the alert); false when terminal. */
     private boolean cancelled(CommandContext command, Tournaments.Current tournament,
                               TournamentTerminalReason reason) {
         Optional<Integer> sequence = tournaments.cancelled(command, tournament.id(), reason, AuditActor.system(),
                 command.commandNow());
-        if (sequence.isPresent() && tournament.playerHosted()) {
-            outbox.publish(command, TournamentAnswerEvents.cancelled(tournament, sequence.get(), reason,
-                    ActorType.SYSTEM));
-        }
         return sequence.isPresent();
     }
 }

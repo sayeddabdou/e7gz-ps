@@ -20,6 +20,7 @@ import ps.e7gz.identity.api.CustomerActivation;
 import ps.e7gz.messaging.api.Idempotency;
 import ps.e7gz.messaging.api.IdempotentRequest;
 import ps.e7gz.messaging.api.IdempotentResult;
+import ps.e7gz.messaging.api.Outbox;
 import ps.e7gz.messaging.api.StoredResponse;
 import ps.e7gz.trust.api.ActiveBans;
 
@@ -60,10 +61,11 @@ public class TournamentParticipation {
     private final TournamentBoundaries boundaries;
     private final CustomerActivation activation;
     private final ActiveBans bans;
+    private final Outbox outbox;
 
     TournamentParticipation(CommandRunner runner, Idempotency idempotency, Tournaments tournaments,
                             TournamentParticipants participants, TournamentBoundaries boundaries,
-                            CustomerActivation activation, ActiveBans bans) {
+                            CustomerActivation activation, ActiveBans bans, Outbox outbox) {
         this.runner = runner;
         this.idempotency = idempotency;
         this.tournaments = tournaments;
@@ -71,6 +73,7 @@ public class TournamentParticipation {
         this.boundaries = boundaries;
         this.activation = activation;
         this.bans = bans;
+        this.outbox = outbox;
     }
 
     // ------------------------------------------------------------------------------------------------ the API
@@ -208,6 +211,7 @@ public class TournamentParticipation {
             } else {
                 participants.rejoin(context, tournament, row);
             }
+            outbox.publish(context, TournamentAnswerEvents.joined(tournament, customerId));   // E7-89: Joined
             return Participation.of(tournament, customerId, TournamentParticipantStatus.JOINED);
         }
 

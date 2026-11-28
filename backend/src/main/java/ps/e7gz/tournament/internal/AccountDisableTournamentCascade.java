@@ -8,7 +8,6 @@ import ps.e7gz.audit.api.AuditActor;
 import ps.e7gz.common.codes.TournamentStatus;
 import ps.e7gz.common.codes.TournamentTerminalReason;
 import ps.e7gz.common.command.CommandContext;
-import ps.e7gz.messaging.api.Outbox;
 import ps.e7gz.venue.api.AccountDisableTournaments;
 
 /**
@@ -30,12 +29,10 @@ class AccountDisableTournamentCascade implements AccountDisableTournaments {
 
     private final Tournaments tournaments;
     private final TournamentBoundaries boundaries;
-    private final Outbox outbox;
 
-    AccountDisableTournamentCascade(Tournaments tournaments, TournamentBoundaries boundaries, Outbox outbox) {
+    AccountDisableTournamentCascade(Tournaments tournaments, TournamentBoundaries boundaries) {
         this.tournaments = tournaments;
         this.boundaries = boundaries;
-        this.outbox = outbox;
     }
 
     @Override
@@ -65,14 +62,13 @@ class AccountDisableTournamentCascade implements AccountDisableTournaments {
                 throw new IllegalArgumentException("No Tournament " + id);
             }
             boundaries.settle(command, id);
-            Tournaments.Current request = tournaments.current(command, id).orElseThrow();
-            if (request.status() != TournamentStatus.PENDING_VENUE_APPROVAL) {
+            if (tournaments.current(command, id).orElseThrow().status() != TournamentStatus.PENDING_VENUE_APPROVAL) {
                 continue;                                        // the approval deadline decided it first
             }
-            int sequence = tournaments.cancelled(command, id, reason, AuditActor.system(), command.commandNow())
+            // its TournamentCancelled and admin alert are written by Tournaments.cancelled (E7-89)
+            tournaments.cancelled(command, id, reason, AuditActor.system(), command.commandNow())
                     .orElseThrow(() -> new IllegalStateException(
                             "Tournament " + id + " was terminal under the disable's locks"));
-            outbox.publish(command, TournamentAnswerEvents.cancelled(request, sequence, reason));
         }
     }
 }

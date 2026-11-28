@@ -145,7 +145,9 @@ class TournamentBoundaries {
         if (condition.isPresent()) {
             cancelAtBoundary(command, waiting, condition.get(), at);
         } else {
-            tournaments.confirm(command, reread(command, waiting.id()));
+            Tournaments.Current confirmed = reread(command, waiting.id());
+            tournaments.confirm(command, confirmed);
+            outbox.publish(command, TournamentAnswerEvents.confirmed(confirmed));     // E7-89: Minimum Reached
         }
     }
 
@@ -164,11 +166,8 @@ class TournamentBoundaries {
     /** CANCELLED by SYSTEM with {@code reason}, its holds released at {@code boundary}; the Creator is told. */
     private void cancelAtBoundary(CommandContext command, Tournaments.Current tournament,
                                   TournamentTerminalReason reason, Instant boundary) {
-        int sequence = tournaments.cancelled(command, tournament.id(), reason, AuditActor.system(), boundary)
+        tournaments.cancelled(command, tournament.id(), reason, AuditActor.system(), boundary)
                 .orElseThrow(() -> new IllegalStateException("Tournament " + tournament.id() + " ended under its lock"));
-        if (tournament.playerHosted()) {
-            outbox.publish(command, TournamentAnswerEvents.cancelled(tournament, sequence, reason));
-        }
     }
 
     /** Restorations moved no version; the row is read again so every later write starts from what is stored. */
