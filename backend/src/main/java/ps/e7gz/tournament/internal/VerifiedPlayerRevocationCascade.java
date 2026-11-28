@@ -6,11 +6,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import ps.e7gz.audit.api.AuditActor;
-import ps.e7gz.common.codes.ActorType;
 import ps.e7gz.common.codes.TournamentStatus;
 import ps.e7gz.common.codes.TournamentTerminalReason;
 import ps.e7gz.common.command.CommandContext;
-import ps.e7gz.messaging.api.Outbox;
 import ps.e7gz.trust.api.VerifiedPlayerTournamentCascade;
 
 /**
@@ -55,12 +53,10 @@ class VerifiedPlayerRevocationCascade implements VerifiedPlayerTournamentCascade
 
     private final Tournaments tournaments;
     private final TournamentBoundaries boundaries;
-    private final Outbox outbox;
 
-    VerifiedPlayerRevocationCascade(Tournaments tournaments, TournamentBoundaries boundaries, Outbox outbox) {
+    VerifiedPlayerRevocationCascade(Tournaments tournaments, TournamentBoundaries boundaries) {
         this.tournaments = tournaments;
         this.boundaries = boundaries;
-        this.outbox = outbox;
     }
 
     @Override
@@ -81,9 +77,8 @@ class VerifiedPlayerRevocationCascade implements VerifiedPlayerTournamentCascade
                             command.commandNow())
                     .orElseThrow(() -> new IllegalStateException("Verified Player transition " + transitionId
                             + " is not a revocation in force for Tournament " + id));
-            int sequence = tournaments.cancelled(command, id, reason, AuditActor.system(), command.commandNow())
+            tournaments.cancelled(command, id, reason, AuditActor.system(), command.commandNow())
                     .orElseThrow(() -> new IllegalStateException("Tournament " + id + " ended under its lock"));
-            outbox.publish(command, TournamentAnswerEvents.cancelled(tournament, sequence, reason, ActorType.SYSTEM));
         }
     }
 }

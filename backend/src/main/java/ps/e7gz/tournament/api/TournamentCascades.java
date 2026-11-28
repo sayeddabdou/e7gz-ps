@@ -47,9 +47,9 @@ public interface TournamentCascades {
      * already be written in this command: the database accepts a condition-driven reason only when it is the highest
      * cause in force (FR-TRN-31).
      *
-     * <p>E7-94: a Player-hosted Tournament's Creator is told in the same transaction
-     * ({@code TournamentCancelled}, actor SYSTEM), as on every other cancellation path; the participants' notifications
-     * are E7-89's.
+     * <p>E7-94, E7-89: its {@code TournamentCancelled} (actor SYSTEM) and its {@code TOURNAMENT_AUTO_CANCELLED} admin
+     * alert are written in the same transaction, as on every other cancellation path; the Creator, the players and the
+     * Venue are told from that event.
      *
      * @return {@code true} when this call cancelled it; {@code false} when it was already terminal (nothing changes)
      * @throws IllegalArgumentException when no such Tournament exists

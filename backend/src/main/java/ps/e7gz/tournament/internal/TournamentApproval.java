@@ -15,6 +15,7 @@ import ps.e7gz.common.command.EligibilityCategory;
 import ps.e7gz.common.command.LockSet;
 import ps.e7gz.common.error.ApiErrorCode;
 import ps.e7gz.common.error.ApiException;
+import ps.e7gz.common.security.owner.OwnerPasswordNotRequired;
 import ps.e7gz.messaging.api.Idempotency;
 import ps.e7gz.messaging.api.IdempotentRequest;
 import ps.e7gz.messaging.api.IdempotentResult;
@@ -117,7 +118,12 @@ public class TournamentApproval {
         return new VenueAnswer(venueAccountId, venueId, tournamentId, approve);
     }
 
-    /** The Venue's answer under the Tournament's locks (begin_command adds its Venue, Resources and people). */
+    /**
+     * The Venue's answer under the Tournament's locks (begin_command adds its Venue, Resources and people). Accept and
+     * Reject need no Owner Password (arch 10 section 3.2, right-hand column; E7-89 matrix row
+     * {@code TOURNAMENT_ACCEPT_REJECT}); the transition is still audited.
+     */
+    @OwnerPasswordNotRequired("TOURNAMENT_ACCEPT_REJECT")
     private final class VenueAnswer implements Command<AnsweredTournament> {
 
         private final UUID venueAccountId;

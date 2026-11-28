@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 import ps.e7gz.audit.api.AuditActor;
 import ps.e7gz.common.codes.TournamentTerminalReason;
 import ps.e7gz.common.command.CommandContext;
-import ps.e7gz.messaging.api.Outbox;
 import ps.e7gz.venue.api.AccountDisableTournaments;
 
 /**
@@ -28,11 +27,9 @@ class AccountDisableTournamentCascade implements AccountDisableTournaments {
             """;
 
     private final Tournaments tournaments;
-    private final Outbox outbox;
 
-    AccountDisableTournamentCascade(Tournaments tournaments, Outbox outbox) {
+    AccountDisableTournamentCascade(Tournaments tournaments) {
         this.tournaments = tournaments;
-        this.outbox = outbox;
     }
 
     @Override
@@ -53,12 +50,10 @@ class AccountDisableTournamentCascade implements AccountDisableTournaments {
     public void cancel(CommandContext command, List<UUID> tournamentIds) {
         TournamentTerminalReason reason = TournamentTerminalReason.VENUE_ACCOUNT_DISABLED;
         for (UUID id : List.copyOf(tournamentIds)) {
-            Tournaments.Current request = tournaments.current(command, id)
-                    .orElseThrow(() -> new IllegalArgumentException("No Tournament " + id));
-            int sequence = tournaments.cancelled(command, id, reason, AuditActor.system(), command.commandNow())
+            // its TournamentCancelled and admin alert are written by Tournaments.cancelled (E7-89)
+            tournaments.cancelled(command, id, reason, AuditActor.system(), command.commandNow())
                     .orElseThrow(() -> new IllegalStateException(
                             "Tournament " + id + " was terminal under the disable's locks"));
-            outbox.publish(command, TournamentAnswerEvents.cancelled(request, sequence, reason));
         }
     }
 }
