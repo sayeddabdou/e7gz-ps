@@ -184,6 +184,12 @@ final class OwnerReviewCommands {
         Optional<Review> open = open(context, emergency.resourceId());
         List<UUID> started = open.isPresent() ? List.of()
                 : deps.bookings().startOverdue(context, emergency.venueId(), emergency.resourceId());
+        if (open.isEmpty()) {
+            // E7-90: likewise a due Tournament boundary is decided before the threshold trigger can open a review
+            // (FR-AVL-15) - a due checkpoint confirms against the room as it was, not as OWNER_REVIEW_REQUIRED
+            reach(context, deps, emergency.venueId(), emergency.resourceId()).tournaments()
+                    .forEach(t -> deps.tournaments().settleDueBoundaries(context, t.id()));
+        }
         return new Before(open, started);
     }
 

@@ -54,9 +54,25 @@ class TournamentSystemCascades implements TournamentCascades {
     @Override
     public boolean cancel(CommandContext command, UUID tournamentId, TournamentTerminalReason reason) {
         Objects.requireNonNull(command, "command");
-        Tournaments.Current current = tournaments.current(command, tournamentId)
-                .orElseThrow(() -> new IllegalArgumentException("No Tournament " + tournamentId));
+        if (tournaments.current(command, tournamentId).isEmpty()) {
+            throw new IllegalArgumentException("No Tournament " + tournamentId);
+        }
+        // E7-90: a due approval expiry, checkpoint, start or end owns the next transition and is decided first, as of
+        // its own instant (FR-AVL-15, arch 08 section 2.2, ADR-023 item 5) - as loseResource does. Without it a cause
+        // arriving before the late worker ran is refused by tournament.guard_tournament_due_boundary, and the
+        // cascade's whole command (e.g. the Venue's Emergency Closure) with it.
+        boundaries.settle(command, tournamentId);
+        Tournaments.Current current = tournaments.current(command, tournamentId).orElseThrow();
+        if (!current.live()) {
+            return false;                                        // the boundary ended it: nothing left to cancel
+        }
         return cancelled(command, current, reason);
+    }
+
+    @Override
+    public void settleDueBoundaries(CommandContext command, UUID tournamentId) {
+        boundaries.settle(Objects.requireNonNull(command, "command"), Objects.requireNonNull(tournamentId,
+                "tournamentId"));
     }
 
     @Override

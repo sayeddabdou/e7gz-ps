@@ -1,6 +1,7 @@
 package ps.e7gz.scheduling.internal;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -143,7 +144,7 @@ final class DeadlineWorker {
             locks = handler.lockSet(job);
             return runner.run(new Fire(handler, job, locks));
         } catch (RuntimeException failure) {
-            return recordFailure(handler.eligibilityCategory(), locks, job, failure);
+            return recordFailure(handler.eligibilityCategory(), locks, job, failure, handler.dueTimeFixed());
         }
     }
 
@@ -178,8 +179,13 @@ final class DeadlineWorker {
             }
             ScheduledJob leased = store.get(context.jdbc(), job.id());
             if (exhausted(leased)) {
-                failExhausted(context.jdbc(), leased);
-                return true;
+                if (!handler.dueTimeFixed()) {
+                    failExhausted(context.jdbc(), leased);
+                    return true;
+                }
+                // E7-90: a job whose due time is fixed by its subject is never FAILED (recordFixed); it runs again
+                log.error("{} job {} has used up its attempts but cannot be FAILED - its due time is fixed by its "
+                        + "subject (Sev-2); it runs again", leased.type(), leased.id());
             }
             record(context.jdbc(), leased, handler.fire(context, leased));
             return true;
@@ -187,9 +193,14 @@ final class DeadlineWorker {
     }
 
     private boolean recordFailure(EligibilityCategory category, LockSet locks, ScheduledJob job,
-                                  RuntimeException failure) {
+                                  RuntimeException failure, boolean dueTimeFixed) {
         try {
-            ScheduledJobStatus status = runner.run(new RecordFailure(category, locks, job, failure));
+            RecordFailure recording = new RecordFailure(category, locks, job, failure, dueTimeFixed);
+            ScheduledJobStatus status = runner.run(recording);
+            if (recording.wait != null) {
+                // E7-90: its due time cannot move, so the back-off is kept here, by the worker
+                setAside.put(job.id(), clock.instant().plus(recording.wait));
+            }
             logFailure(job, status, failure);
             return status != null;
         } catch (RuntimeException unrecorded) {
@@ -207,12 +218,17 @@ final class DeadlineWorker {
         private final LockSet locks;
         private final ScheduledJob job;
         private final RuntimeException failure;
+        private final boolean dueTimeFixed;
+        /** The back-off the worker keeps for a job whose due time is fixed; {@code null} otherwise. */
+        private Duration wait;
 
-        RecordFailure(EligibilityCategory category, LockSet locks, ScheduledJob job, RuntimeException failure) {
+        RecordFailure(EligibilityCategory category, LockSet locks, ScheduledJob job, RuntimeException failure,
+                      boolean dueTimeFixed) {
             this.category = category;
             this.locks = locks;
             this.job = job;
             this.failure = failure;
+            this.dueTimeFixed = dueTimeFixed;
         }
 
         @Override
@@ -230,7 +246,12 @@ final class DeadlineWorker {
             if (!lease(context.jdbc(), job)) {
                 return null;                                         // another worker has it now
             }
-            return retryOrFail(context.jdbc(), store.get(context.jdbc(), job.id()), failure, context.commandNow());
+            ScheduledJob leased = store.get(context.jdbc(), job.id());
+            if (dueTimeFixed) {
+                wait = recordFixed(context.jdbc(), leased, failure);
+                return ScheduledJobStatus.PENDING;
+            }
+            return retryOrFail(context.jdbc(), leased, failure, context.commandNow());
         }
     }
 
@@ -330,6 +351,25 @@ final class DeadlineWorker {
             log.debug("{} job {} superseded: {}", leased.type(), leased.id(), superseded.reason());
         }
         return status;
+    }
+
+    /**
+     * E7-90: the failed attempt of a job whose due time is fixed by its subject
+     * ({@link ScheduledJobHandler#dueTimeFixed()}: a Tournament timer's due time is its boundary, which
+     * {@code tournament.guard_tournament_scheduled_job} keeps immutable and the Tournament aggregate requires PENDING or
+     * LEASED while the Tournament is live). Moving it later for the back-off, or marking it FAILED, would be refused -
+     * the failure could not be recorded at all, the attempts never counted. So it goes back to {@code PENDING} at its
+     * own due time with the attempt counted and the error kept; the back-off is returned for the worker to keep, at
+     * most max-backoff once the attempts are used up (Sev-2, logged: it is never FAILED).
+     */
+    private Duration recordFixed(JdbcClient on, ScheduledJob leased, RuntimeException failure) {
+        store.finish(on, leased.id(), name, ScheduledJobStatus.PENDING, describe(failure), null);
+        if (leased.attempt() >= properties.maxAttempts()) {
+            log.error("{} job {} attempt {} failed; its due time is fixed, so it is never FAILED (Sev-2) and is "
+                    + "retried after {}", leased.type(), leased.id(), leased.attempt(), properties.maxBackoff());
+            return properties.maxBackoff();
+        }
+        return properties.backoff(leased.attempt());
     }
 
     /** Back to {@code PENDING} after the back-off of this attempt, or {@code FAILED} when it was the last one. */
