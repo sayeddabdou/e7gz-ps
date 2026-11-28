@@ -82,15 +82,15 @@ class IdempotencyScopeTest {
             "post /api/v1/admin/tournaments/{tournamentId}/cancel");
 
     /** Writes outside ADR-015's scope, so the header is accepted but optional. */
-    static final Map<String, List<String>> OPTIONAL = Map.of(
-            "authentication and phone verification (no commitment; arch 09 §1.2)", List.of(
+    static final Map<String, List<String>> OPTIONAL = Map.ofEntries(
+            Map.entry("authentication and phone verification (no commitment; arch 09 §1.2)", List.of(
                     "post /api/v1/customer/auth/register", "post /api/v1/customer/auth/otp/send",
                     "post /api/v1/customer/auth/verify-phone", "post /api/v1/customer/auth/login",
                     "post /api/v1/customer/auth/refresh", "post /api/v1/customer/auth/logout",
                     "post /api/v1/venue/auth/login", "post /api/v1/venue/auth/refresh",
                     "post /api/v1/venue/auth/logout", "post /api/v1/admin/auth/login",
-                    "post /api/v1/admin/auth/refresh", "post /api/v1/admin/auth/logout"),
-            "admin area, venue and venue-account setup (PO decision 3 Oct 2026: not remediation)", List.of(
+                    "post /api/v1/admin/auth/refresh", "post /api/v1/admin/auth/logout")),
+            Map.entry("admin area, venue and venue-account setup (PO decision 3 Oct 2026: not remediation)", List.of(
                     "post /api/v1/admin/areas", "patch /api/v1/admin/areas/{areaId}",
                     "post /api/v1/admin/areas/{areaId}/activate", "post /api/v1/admin/areas/{areaId}/deactivate",
                     "post /api/v1/admin/venues", "patch /api/v1/admin/venues/{venueId}",
@@ -102,8 +102,9 @@ class IdempotencyScopeTest {
                     "post /api/v1/admin/venues/{venueId}/images/{imageId}/confirm",
                     "post /api/v1/admin/venues/{venueId}/images/{imageId}/remove",
                     "post /api/v1/admin/venue-accounts/{venueAccountId}/reset-login-password",
-                    "post /api/v1/admin/venue-accounts/{venueAccountId}/reset-owner-password"),
-            "venue setup: resources, prices, photos, hours, settings, Owner Password (Sprint 1 contract)", List.of(
+                    "post /api/v1/admin/venue-accounts/{venueAccountId}/reset-owner-password")),
+            Map.entry("venue setup: resources, prices, photos, hours, settings, Owner Password (Sprint 1 contract)",
+                    List.of(
                     "post /api/v1/venue/resources", "post /api/v1/venue/resources/{resourceId}/disable",
                     "post /api/v1/venue/resources/{resourceId}/re-enable",
                     "post /api/v1/venue/resources/{resourceId}/archive",
@@ -114,37 +115,38 @@ class IdempotencyScopeTest {
                     "put /api/v1/venue/images/order", "post /api/v1/venue/images/{imageId}/confirm",
                     "post /api/v1/venue/images/{imageId}/remove", "post /api/v1/venue/opening-hours/preview",
                     "post /api/v1/venue/owner-password",
-                    "patch /api/v1/venue/settings"),
-            "admin notification \"try again\" (E7-43: re-sends a message, no commitment, money or points; a second "
-                    + "press answers NOTIFICATION_DELIVERY_NOT_DEAD_LETTER)", List.of(
-                    "post /api/v1/admin/notification-deliveries/{deliveryId}/recover"),
-            "admin alert acknowledge (E7-56: no commitment, money or points; acknowledging again by the same admin "
-                    + "returns the same alert)", List.of(
-                    "post /api/v1/admin/alerts/{alertId}/acknowledge"),
-            "customer password reset and profile (no commitment, money or points; SPRINT-3-CONTRACT.md)", List.of(
+                    "patch /api/v1/venue/settings")),
+            Map.entry("admin notification \"try again\" (E7-43: re-sends a message, no commitment, money or points; a "
+                    + "second press answers NOTIFICATION_DELIVERY_NOT_DEAD_LETTER)", List.of(
+                    "post /api/v1/admin/notification-deliveries/{deliveryId}/recover")),
+            Map.entry("admin alert acknowledge (E7-56: no commitment, money or points; acknowledging again by the "
+                    + "same admin returns the same alert)", List.of(
+                    "post /api/v1/admin/alerts/{alertId}/acknowledge")),
+            Map.entry("customer password reset and profile (no commitment, money or points; SPRINT-3-CONTRACT.md)",
+                    List.of(
                     "post /api/v1/customer/auth/password-reset/request",
                     "post /api/v1/customer/auth/password-reset/complete",
                     "patch /api/v1/customer/profile", "post /api/v1/customer/profile/username",
                     "post /api/v1/customer/profile/phone", "post /api/v1/customer/profile/phone/verify",
-                    "post /api/v1/customer/profile/email", "post /api/v1/customer/profile/email/verify"),
-            "venue maintenance, closure delete, previews and owner-review resolution (SPRINT-5-CONTRACT.md: they "
-                    + "cancel nothing, FR-OPS-02, FR-OPS-43)", List.of(
+                    "post /api/v1/customer/profile/email", "post /api/v1/customer/profile/email/verify")),
+            Map.entry("venue maintenance, closure delete, previews and owner-review resolution (SPRINT-5-CONTRACT.md: "
+                    + "they cancel nothing, FR-OPS-02, FR-OPS-43)", List.of(
                     "post /api/v1/venue/maintenance", "patch /api/v1/venue/maintenance/{maintenanceId}",
                     "delete /api/v1/venue/maintenance/{maintenanceId}", "post /api/v1/venue/closures/preview",
                     "delete /api/v1/venue/closures/{closureId}",
                     "post /api/v1/venue/emergencies/{emergencyId}/extend/preview",
                     "post /api/v1/venue/emergencies/{emergencyId}/convert/preview",
-                    "post /api/v1/venue/owner-reviews/{resourceId}/resolve"),
-            "notifications and push (SPRINT-2-CONTRACT.md: optional)", List.of(
+                    "post /api/v1/venue/owner-reviews/{resourceId}/resolve")),
+            Map.entry("notifications and push (SPRINT-2-CONTRACT.md: optional)", List.of(
                     "post /api/v1/customer/notifications/{notificationId}/read",
                     "post /api/v1/customer/notifications/devices",
                     "post /api/v1/customer/notifications/devices/{deviceId}/revoke",
                     "post /api/v1/venue/push-subscriptions",
                     "post /api/v1/venue/push-subscriptions/{subscriptionId}/revoke",
-                    "post /api/v1/venue/notifications/{notificationId}/read"),              // E7-55
-            "reviews, reports, blocks and moderation (E7-102: no booking, commitment, money or points; a repeat is "
-                    + "REVIEW_ALREADY_EXISTS, REVIEW_REPORT_ALREADY_OPEN or the same block, a repeated moderation is "
-                    + "refused, a repeated resolution answers the same Report)", List.of(
+                    "post /api/v1/venue/notifications/{notificationId}/read")),              // E7-55
+            Map.entry("reviews, reports, blocks and moderation (E7-102: no booking, commitment, money or points; a "
+                    + "repeat is REVIEW_ALREADY_EXISTS, REVIEW_REPORT_ALREADY_OPEN or the same block, a repeated "
+                    + "moderation is refused, a repeated resolution answers the same Report)", List.of(
                     "post /api/v1/customer/venues/{venueId}/review", "patch /api/v1/customer/venues/{venueId}/review",
                     "delete /api/v1/customer/venues/{venueId}/review",
                     "post /api/v1/customer/reviews/{reviewId}/report",
@@ -152,7 +154,12 @@ class IdempotencyScopeTest {
                     "post /api/v1/customer/blocked-users/{blockId}/unblock",
                     "post /api/v1/admin/reviews/{reviewId}/approve", "post /api/v1/admin/reviews/{reviewId}/hide",
                     "post /api/v1/admin/reviews/{reviewId}/restore", "post /api/v1/admin/reviews/{reviewId}/remove",
-                    "post /api/v1/admin/review-reports/{reportId}/resolve"));
+                    "post /api/v1/admin/review-reports/{reportId}/resolve")),
+            Map.entry("account deletion (E7-103, PCR-002: no booking, commitment, money or points move - the "
+                    + "balances are lost, no ledger row is written; a repeated request returns the same one, a "
+                    + "repeated anonymisation is ACCOUNT_DELETED)", List.of(
+                    "post /api/v1/customer/account/deletion-request",
+                    "post /api/v1/admin/users/{userId}/anonymise")));
 
     private JsonNode contract;
 

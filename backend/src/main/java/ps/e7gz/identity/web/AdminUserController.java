@@ -4,14 +4,19 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,12 +24,14 @@ import ps.e7gz.common.codes.VerifiedPlayerQualification;
 import ps.e7gz.common.codes.VerifiedPlayerStatus;
 import ps.e7gz.common.error.ApiErrorCode;
 import ps.e7gz.common.error.ApiException;
+import ps.e7gz.common.security.AuthenticatedSubject;
 import ps.e7gz.common.web.ApiError;
 import ps.e7gz.common.web.DataResponse;
 import ps.e7gz.common.web.MoneyView;
 import ps.e7gz.common.web.OpenApiConfig;
 import ps.e7gz.common.web.PageView;
 import ps.e7gz.common.web.ResponseMetaFactory;
+import ps.e7gz.identity.internal.AccountDeletions;
 import ps.e7gz.identity.internal.AdminUsers;
 import ps.e7gz.trust.api.AccountStandings;
 
@@ -32,7 +39,8 @@ import ps.e7gz.trust.api.AccountStandings;
  * Platform Admin user management (arch 09 §5 "Users", FR-ADM-04): find a customer and see their standing before a trust
  * or points action. In the Sprint 4 contract by PO decision D4 (17 Oct 2026); implemented by E7-66 (PO decision 19 Oct
  * 2026, PR 2). The detail reads standing, Verified Player, points and wallet through those modules' api packages.
- * Anonymisation and deletion requests are Sprint 7's.
+ * Deletion requests and anonymisation (O19, FR-ACC-10, PCR-002) are E7-103's; neither is in ADR-015's scope (no money
+ * or points move, a repeat changes nothing), so the Idempotency-Key is optional.
  */
 @RestController
 @RequestMapping("/api/v1/admin/users")
@@ -41,10 +49,12 @@ import ps.e7gz.trust.api.AccountStandings;
 public class AdminUserController {
 
     private final AdminUsers users;
+    private final AccountDeletions deletions;
     private final ResponseMetaFactory meta;
 
-    AdminUserController(AdminUsers users, ResponseMetaFactory meta) {
+    AdminUserController(AdminUsers users, AccountDeletions deletions, ResponseMetaFactory meta) {
         this.users = users;
+        this.deletions = deletions;
         this.meta = meta;
     }
 
@@ -70,6 +80,74 @@ public class AdminUserController {
     public DataResponse<AdminUserDetail> get(@PathVariable UUID userId) {
         return meta.data(AdminUserDetail.of(users.detail(userId)
                 .orElseThrow(() -> new ApiException(ApiErrorCode.NOT_FOUND))));
+    }
+
+    @GetMapping("/account-deletion-requests")
+    @Operation(operationId = "adminListAccountDeletionRequests",
+            summary = "Customers' account deletion requests, newest first (FR-ACC-10, PCR-002)",
+            description = "completed=false (the default) is the open queue; true the completed ones, whose name is "
+                    + "already blank. Cursor paging (arch 09 §1.2). Complete one with "
+                    + "POST /admin/users/{userId}/anonymise.")
+    public DataResponse<PageView<AdminAccountDeletionRequest>> deletionRequests(
+            @RequestParam(required = false) Boolean completed,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) @Min(1) @Max(100) Integer limit) {
+        AccountDeletions.Page page = deletions.list(completed, cursor, limit);
+        return meta.data(new PageView<>(page.items().stream().map(AdminAccountDeletionRequest::of).toList(),
+                page.nextCursor()));
+    }
+
+    @PostMapping("/{userId}/anonymise")
+    @Operation(operationId = "adminAnonymiseUser",
+            summary = "Delete a customer's account: audited anonymisation, O19 (FR-ACC-10, FR-TRN-26)",
+            description = "Blanks name, email and password, tombstones the phone, ends every session and push device, "
+                    + "removes the customer's Reviews from public view, makes every live Tournament participation "
+                    + "INELIGIBLE/ACCOUNT_DELETED and completes the open deletion request, if any (deletionRequestId; "
+                    + "null without one). Bookings, ledgers and audit are kept; the Wallet and Points are lost "
+                    + "(PCR-015). An account already deleted is ACCOUNT_DELETED.")
+    @ApiError(status = 404, codes = ApiErrorCode.NOT_FOUND)
+    @ApiError(status = 403, codes = ApiErrorCode.ACCOUNT_DELETED)
+    public DataResponse<AdminUserAnonymisation> anonymise(@PathVariable UUID userId,
+                                                          @Valid @RequestBody AdminUserAnonymiseRequest request,
+                                                          @AuthenticationPrincipal AuthenticatedSubject admin) {
+        return meta.data(AdminUserAnonymisation.of(deletions.anonymise(admin.id(), userId, request.reason())));
+    }
+
+    @Schema(name = "AdminUserAnonymiseRequest")
+    public record AdminUserAnonymiseRequest(
+            @NotBlank @Size(max = 500) @Schema(example = "Customer asked in the app.") String reason) {
+    }
+
+    @Schema(name = "AdminUserAnonymisation")
+    public record AdminUserAnonymisation(
+            @NotNull @Schema(example = "018f3c2a-7b1e-7c4d-9e0f-1a2b3c4d5e6f") UUID userId,
+            @NotNull @Schema(example = "018f3c2a-7b1e-7c4d-9e0f-1a2b3c4d5e6f") UUID anonymisationId,
+            @NotNull @Schema(example = "2026-11-29T10:00:00Z") Instant anonymisedAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true,
+                    description = "The customer request it completed; null when there was none.")
+            UUID deletionRequestId) {
+
+        static AdminUserAnonymisation of(AccountDeletions.Anonymised done) {
+            return new AdminUserAnonymisation(done.userId(), done.anonymisationId(), done.anonymisedAt(),
+                    done.deletionRequestId());
+        }
+    }
+
+    @Schema(name = "AdminAccountDeletionRequest")
+    public record AdminAccountDeletionRequest(
+            @NotNull @Schema(example = "018f3c2a-7b1e-7c4d-9e0f-1a2b3c4d5e6f") UUID deletionRequestId,
+            @NotNull @Schema(example = "018f3c2a-7b1e-7c4d-9e0f-1a2b3c4d5e6f") UUID userId,
+            @NotNull @Schema(description = "Empty once completed (anonymised).", example = "Omar Hassan")
+            String fullName,
+            @NotNull @Schema(example = "omar_h") String username,
+            @NotNull @Schema(example = "2026-11-29T10:00:00Z") Instant requestedAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true, example = "2026-11-30T09:00:00Z")
+            Instant completedAt) {
+
+        static AdminAccountDeletionRequest of(AccountDeletions.RequestRow row) {
+            return new AdminAccountDeletionRequest(row.deletionRequestId(), row.userId(), row.fullName(),
+                    row.username(), row.requestedAt(), row.completedAt());
+        }
     }
 
     /** The FR-ADM-04 columns. Account status is banned and deleted (anonymised), each a flag. */
