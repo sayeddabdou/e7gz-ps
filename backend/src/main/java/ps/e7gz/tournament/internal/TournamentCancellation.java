@@ -22,7 +22,6 @@ import ps.e7gz.common.security.owner.OwnerProtected;
 import ps.e7gz.messaging.api.Idempotency;
 import ps.e7gz.messaging.api.IdempotentRequest;
 import ps.e7gz.messaging.api.IdempotentResult;
-import ps.e7gz.messaging.api.Outbox;
 import ps.e7gz.messaging.api.StoredResponse;
 import ps.e7gz.venue.api.OwnerPasswordGate;
 import ps.e7gz.venue.api.VenueAccountVenues;
@@ -72,18 +71,16 @@ public class TournamentCancellation {
     private final Idempotency idempotency;
     private final VenueAccountVenues accounts;
     private final OwnerPasswordGate gate;
-    private final Outbox outbox;
     private final Tournaments tournaments;
     private final TournamentBoundaries boundaries;
 
     TournamentCancellation(CommandRunner runner, Idempotency idempotency, VenueAccountVenues accounts,
-                           OwnerPasswordGate gate, Outbox outbox, Tournaments tournaments,
+                           OwnerPasswordGate gate, Tournaments tournaments,
                            TournamentBoundaries boundaries) {
         this.runner = runner;
         this.idempotency = idempotency;
         this.accounts = accounts;
         this.gate = gate;
-        this.outbox = outbox;
         this.tournaments = tournaments;
         this.boundaries = boundaries;
     }
@@ -214,11 +211,8 @@ public class TournamentCancellation {
                 .isPresent()) {
             throw new ApiException(notLive);                                    // FR-TRN-31: the cascade's outcome
         }
-        int sequence = tournaments.cancelled(context, tournamentId, reason, actor, context.commandNow(), detail)
+        tournaments.cancelled(context, tournamentId, reason, actor, context.commandNow(), detail)
                 .orElseThrow(() -> new IllegalStateException("Tournament " + tournamentId + " ended under its lock"));
-        if (tournament.playerHosted()) {
-            outbox.publish(context, TournamentAnswerEvents.cancelled(tournament, sequence, reason, actor.actorType()));
-        }
         return new AnsweredTournament(tournamentId, TournamentStatus.CANCELLED, reason);
     }
 

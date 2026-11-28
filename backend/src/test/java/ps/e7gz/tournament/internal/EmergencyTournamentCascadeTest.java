@@ -121,6 +121,43 @@ class EmergencyTournamentCascadeTest extends IntegrationTest {
         assertThat(activeHolds(tournament)).isZero();
     }
 
+    /**
+     * E7-89 (Spec v5 section 41.6, arch 11 section 5.6): the third Tournament a Venue's Resource Emergency Outages cancel
+     * within 30 days raises one TOURNAMENT_CANCELLATION_ABUSE alert for the Venue (the database's trigger
+     * {@code operations.raise_resource_emergency_tournament_abuse_alert}); a fourth raises no other, and the Venue's
+     * status is untouched - the signal is investigative, never punitive.
+     */
+    @Test
+    void threeResourceEmergencyCancellationsAtOneVenueRaiseOneAbuseAlertAndChangeNothingElse() throws Exception {
+        List<UUID> more = List.of(aResource().at(venue).playStation(ConsoleType.PS5).create().id(),
+                aResource().at(venue).playStation(ConsoleType.PS5).create().id());
+        List<UUID> all = List.of(rooms.get(0), rooms.get(1), more.get(0), more.get(1));
+        List<UUID> cancelled = new java.util.ArrayList<>();
+        for (UUID room : all) {
+            cancelled.add(venueHosted(List.of(room)));
+        }
+
+        for (int i = 0; i < 2; i++) {
+            declare("/resource-outage", outage(all.get(i)));
+        }
+        assertThat(abuseAlerts()).as("two cancellations").isZero();
+        declare("/resource-outage", outage(all.get(2)));
+        assertThat(abuseAlerts()).as("the third").isOne();
+        declare("/resource-outage", outage(all.get(3)));
+
+        assertThat(cancelled).allSatisfy(t -> assertThat(status(t)).isEqualTo("CANCELLED/RESOURCE_EMERGENCY_OUTAGE"));
+        assertThat(abuseAlerts()).as("the fourth raises no other").isOne();
+        assertThat(OWNER.sql("SELECT marketplace_status FROM venue.venue WHERE id = :id").param("id", venue.id())
+                .query(String.class).single()).isEqualTo("ACTIVE");
+    }
+
+    private long abuseAlerts() {
+        return OWNER.sql("""
+                        SELECT count(*) FROM admin.admin_alert
+                         WHERE kind = 'TOURNAMENT_CANCELLATION_ABUSE' AND subject_type = 'VENUE' AND subject_id = :id""")
+                .param("id", venue.id()).query(Long.class).single();
+    }
+
     private String outage(UUID room) {
         return "{\"resourceId\":\"" + room + "\",\"reason\":\"Overheating\",\"expectedReturnAt\":\""
                 + startAt.plus(Duration.ofHours(1)) + "\"}";

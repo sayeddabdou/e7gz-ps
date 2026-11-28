@@ -650,6 +650,138 @@ class TournamentParticipantsIntegrationTest extends IntegrationTest {
         assertThat(Db.activeHoldsOn(world.rooms())).isZero();
     }
 
+    /**
+     * E7-89 reviewer checklist (FR-VEN-05, arch 10 section 3.4): the wrong PIN is audited as a refusal of the protected
+     * action; a missing one is not a guess and writes nothing (PO decision 4 Oct 2026, kept 27 Nov 2026); the PIN is
+     * never written into any audit row.
+     */
+    @Test
+    void refusedOwnerPinAttemptsAreAuditedAndNeverEchoed() {
+        World world = World.create(Duration.ofMinutes(125));
+        ownerPin(world);
+        CreatedTournament tournament = venueHosted(world, 16);
+        joinN(tournament, 8);
+        Shift.pastCheckpoint(tournament.id(), Duration.ofMinutes(1));
+        assertThat(due.fire(checkpoint(tournament.id()))).isTrue();
+
+        assertCode(() -> cancellation.cancelByVenue(world.account().id(), tournament.id(), null),
+                ApiErrorCode.OWNER_PASSWORD_REQUIRED);
+        assertCode(() -> cancellation.cancelByVenue(world.account().id(), tournament.id(), "0000"),
+                ApiErrorCode.OWNER_PASSWORD_INVALID);
+        cancellation.cancelByVenue(world.account().id(), tournament.id(), OWNER_PIN);
+
+        assertThat(OWNER.sql("""
+                        SELECT count(*) FROM audit.audit_event
+                         WHERE action = 'OWNER_PASSWORD_REFUSED' AND subject_id = :account
+                           AND payload->>'protectedAction' = 'VENUE_CANCEL_CONFIRMED_TOURNAMENT'""")
+                .param("account", world.account().id()).query(Long.class).single()).isEqualTo(1L);
+        assertThat(OWNER.sql("""
+                        SELECT count(*) FROM audit.audit_event
+                         WHERE (actor_id = :account OR subject_id IN (:account, :tournament))
+                           AND (payload::text LIKE '%"' || :pin || '"%' OR payload::text LIKE '%"0000"%')""")
+                .param("account", world.account().id()).param("tournament", tournament.id())
+                .param("pin", OWNER_PIN).query(Long.class).single()).isZero();
+    }
+
+    // ------------------------------------------------------------------------------------------------ E7-89 events
+
+    /**
+     * E7-89: every cancellation writes {@code TournamentCancelled} - a Venue-hosted one too, with no Creator recipient -
+     * carrying the state it left and the host type; a SYSTEM cancellation raises one TOURNAMENT_AUTO_CANCELLED alert
+     * (Spec v5 section 52.6, PO decision 27 Nov 2026: every system cancellation, the admin alert inbox).
+     */
+    @Test
+    void aVenueHostedSystemCancellationWritesTournamentCancelledAndRaisesTheAutoCancelledAlert() {
+        World world = World.create(Duration.ofMinutes(125));
+        CreatedTournament tournament = venueHosted(world, 16);
+        joinN(tournament, 7);
+        Shift.pastCheckpoint(tournament.id(), Duration.ofMinutes(5));
+
+        assertThat(due.fire(checkpoint(tournament.id()))).isTrue();
+
+        assertThat(events(tournament.id(), "TournamentCancelled")).singleElement().satisfies(payload -> {
+            assertThat(payload.path("terminalReason").asText()).isEqualTo("MINIMUM_PARTICIPANTS_NOT_REACHED");
+            assertThat(payload.path("previousStatus").asText()).isEqualTo("WAITING_FOR_PLAYERS");
+            assertThat(payload.path("hostType").asText()).isEqualTo("VENUE");
+            assertThat(payload.path("actorType").asText()).isEqualTo("SYSTEM");
+            assertThat(payload.path("venueId").asText()).isEqualTo(world.venue().id().toString());
+            assertThat(payload.has("recipientId")).as("no Creator to address").isFalse();
+        });
+        assertThat(autoCancelledAlerts(tournament.id())).isEqualTo(1L);
+    }
+
+    /** E7-89: the Venue's own cancel is not an automatic one; a Player-hosted event keeps its Creator recipient. */
+    @Test
+    void anActorCancellationRaisesNoAlertAndAPlayerHostedOneKeepsItsCreatorRecipient() {
+        World world = World.create(Duration.ofMinutes(125));
+        CreatedTournament tournament = playerHostedApproved(world);
+
+        cancellation.cancelByVenue(world.account().id(), tournament.id(), null);
+
+        assertThat(events(tournament.id(), "TournamentCancelled")).singleElement().satisfies(payload -> {
+            assertThat(payload.path("terminalReason").asText()).isEqualTo("VENUE_CANCELLED");
+            assertThat(payload.path("previousStatus").asText()).isEqualTo("WAITING_FOR_PLAYERS");
+            assertThat(payload.path("hostType").asText()).isEqualTo("PLAYER");
+            assertThat(payload.path("actorType").asText()).isEqualTo("VENUE");
+            assertThat(payload.path("recipientId").asText()).isEqualTo(world.creator().id().toString());
+        });
+        assertThat(autoCancelledAlerts(tournament.id())).isZero();
+    }
+
+    /** E7-89 (Spec v5 section 52.2 "Tournament Joined"): one event per new participation, none for a repeat Join. */
+    @Test
+    void aJoinWritesTournamentJoinedButARepeatJoinDoesNot() {
+        World world = World.create(Duration.ofMinutes(125));
+        CreatedTournament tournament = venueHosted(world, 16);
+        UUID player = joinN(tournament, 1).getFirst();
+
+        participation.join(player, tournament.id());
+
+        assertThat(events(tournament.id(), "TournamentJoined")).singleElement().satisfies(payload -> {
+            assertThat(payload.path("userId").asText()).isEqualTo(player.toString());
+            assertThat(payload.path("venueId").asText()).isEqualTo(world.venue().id().toString());
+        });
+    }
+
+    /** E7-89 (Spec v5 section 52.2 "Tournament Minimum Reached", PO decision 27 Nov 2026: at the checkpoint). */
+    @Test
+    void theCheckpointConfirmationWritesTournamentConfirmed() {
+        World world = World.create(Duration.ofMinutes(125));
+        CreatedTournament tournament = venueHosted(world, 16);
+        joinN(tournament, 8);
+        Shift.pastCheckpoint(tournament.id(), Duration.ofMinutes(1));
+
+        assertThat(due.fire(checkpoint(tournament.id()))).isTrue();
+
+        assertThat(events(tournament.id(), "TournamentConfirmed")).singleElement().satisfies(payload -> {
+            assertThat(payload.path("venueId").asText()).isEqualTo(world.venue().id().toString());
+            assertThat(payload.has("creatorUserId")).isFalse();
+        });
+        assertThat(autoCancelledAlerts(tournament.id())).isZero();
+    }
+
+    private List<com.fasterxml.jackson.databind.JsonNode> events(UUID tournamentId, String type) {
+        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        return OWNER.sql("""
+                        SELECT payload::text FROM technical.outbox_event
+                         WHERE aggregate_type = 'TOURNAMENT' AND aggregate_id = :id AND event_type = :type""")
+                .param("id", tournamentId).param("type", type).query(String.class).list().stream()
+                .map(text -> {
+                    try {
+                        return json.readTree(text);
+                    } catch (java.io.IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }).toList();
+    }
+
+    private static long autoCancelledAlerts(UUID tournamentId) {
+        return OWNER.sql("""
+                        SELECT count(*) FROM admin.admin_alert
+                         WHERE kind = 'TOURNAMENT_AUTO_CANCELLED' AND subject_type = 'TOURNAMENT' AND subject_id = :id""")
+                .param("id", tournamentId).query(Long.class).single();
+    }
+
     /** A WAITING Tournament whose checkpoint confirmed it meanwhile now needs the PIN. */
     @Test
     void aVenueCancelRacingTheCheckpointAsksForTheOwnerPin() {

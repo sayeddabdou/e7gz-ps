@@ -90,6 +90,23 @@ public record NewAdminAlert(AdminAlertKind kind, AdminAlertSeverity severity, St
                 venueAccountId, payload, correlationId);
     }
 
+    /**
+     * Spec v5 section 52.6 "Tournament Auto Cancelled" (E7-89, PO decision 27 Nov 2026). SEV_3: information, raised in
+     * the cancelling command for every SYSTEM cancellation.
+     *
+     * @param previousStatus the state the Tournament left
+     */
+    public static NewAdminAlert tournamentAutoCancelled(UUID tournamentId, UUID venueId, String terminalReason,
+                                                        String previousStatus, UUID correlationId) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("tournamentId", Objects.requireNonNull(tournamentId, "tournamentId").toString());
+        payload.put("venueId", Objects.requireNonNull(venueId, "venueId").toString());
+        payload.put("terminalReason", Objects.requireNonNull(terminalReason, "terminalReason"));
+        payload.put("previousStatus", Objects.requireNonNull(previousStatus, "previousStatus"));
+        return new NewAdminAlert(AdminAlertKind.TOURNAMENT_AUTO_CANCELLED, AdminAlertSeverity.SEV_3, "TOURNAMENT",
+                tournamentId, payload, correlationId);
+    }
+
     public static NewAdminAlert verifiedPlayerRevoked(UUID userId, UUID transitionId, String cause,
                                                       UUID correlationId) {
         Map<String, Object> payload = new LinkedHashMap<>();

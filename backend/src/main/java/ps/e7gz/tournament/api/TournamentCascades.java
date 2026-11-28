@@ -47,14 +47,29 @@ public interface TournamentCascades {
      * already be written in this command: the database accepts a condition-driven reason only when it is the highest
      * cause in force (FR-TRN-31).
      *
-     * <p>E7-94: a Player-hosted Tournament's Creator is told in the same transaction
-     * ({@code TournamentCancelled}, actor SYSTEM), as on every other cancellation path; the participants' notifications
-     * are E7-89's.
+     * <p>E7-94, E7-89: its {@code TournamentCancelled} (actor SYSTEM) and its {@code TOURNAMENT_AUTO_CANCELLED} admin
+     * alert are written in the same transaction, as on every other cancellation path; the Creator, the players and the
+     * Venue are told from that event.
      *
-     * @return {@code true} when this call cancelled it; {@code false} when it was already terminal (nothing changes)
+     * <p>E7-90: a boundary that is already due (approval expiry, checkpoint, start, end) is resolved first, as of its
+     * own instant, so the cause meets the state the Tournament is really in - as {@link #loseResource} does.
+     *
+     * @return {@code true} when this call cancelled it; {@code false} when it was already terminal, or a due boundary
+     *         ended it first (nothing more changes)
      * @throws IllegalArgumentException when no such Tournament exists
      */
     boolean cancel(CommandContext command, UUID tournamentId, TournamentTerminalReason reason);
+
+    /**
+     * E7-90: resolves every boundary of the Tournament that is already due at {@link CommandContext#commandNow()} -
+     * approval expiry, checkpoint, start, end - each as of its own instant (FR-AVL-15, arch 08 section 2.2), exactly as
+     * its late timer would. A cascade calls it for every Tournament it reaches <b>before</b> it writes its cause (an
+     * Emergency and its selling block, an Owner Review's restriction): the boundary then meets the state it was due in,
+     * not the new cause - a checkpoint revalidates its rooms against the database at the command instant, and would
+     * otherwise be refused by the block the cause just wrote. The caller must hold the Tournament's lock set. Settling
+     * when nothing is due, or twice, changes nothing.
+     */
+    void settleDueBoundaries(CommandContext command, UUID tournamentId);
 
     /**
      * E7-94, the resource-loss handler (arch 06 section 3.5, FR-TRN-27, FR-OPS-12, FR-OPS-28): an assigned Resource is

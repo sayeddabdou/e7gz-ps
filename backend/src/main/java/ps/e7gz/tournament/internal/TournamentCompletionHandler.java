@@ -30,6 +30,15 @@ class TournamentCompletionHandler implements CommandJobHandler {
         return Tournaments.COMPLETION;
     }
 
+    /**
+     * E7-90: its due time is the Tournament's boundary, immutable in the database
+     * ({@code tournament.guard_tournament_scheduled_job}); a failed attempt is retried at the same due time.
+     */
+    @Override
+    public boolean dueTimeFixed() {
+        return true;
+    }
+
     /** Honouring a Tournament already accepted, not new marketplace activity (ADR-022, Spec section 37.5). */
     @Override
     public EligibilityCategory eligibilityCategory() {
