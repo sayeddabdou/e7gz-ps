@@ -12,7 +12,8 @@ import java.util.function.Supplier;
  * Gauges for the business metrics of the reporting jobs (NFR-27, arch 11 §5.2; E7-104 D9). A module hands over exact
  * counts only - a {@code Long}, or a {@link Ratio} of two - and the conversion to Micrometer's double happens here,
  * outside the domain packages that may hold no float or double (NFR-25). A null value (no report published yet) or a
- * ratio over zero is NaN. The exact figures stay the admin reports' own.
+ * ratio over zero is NaN. Each gauge holds its supplier strongly: Micrometer's default is a weak reference, and the
+ * suppliers are lambdas nobody else holds (E7-104 final review). The exact figures stay the admin reports' own.
  */
 public final class ReportGauges {
 
@@ -27,7 +28,8 @@ public final class ReportGauges {
     public static void count(MeterRegistry registry, String name, String description, Tags tags,
                              Supplier<Long> count) {
         Objects.requireNonNull(count, "count");
-        Gauge.builder(name, count, ReportGauges::countValue).description(description).tags(tags).register(registry);
+        Gauge.builder(name, count, ReportGauges::countValue).description(description).tags(tags)
+                .strongReference(true).register(registry);
     }
 
     /** A gauge showing the ratio the supplier returns now, in percent. */
@@ -35,6 +37,7 @@ public final class ReportGauges {
                                Supplier<Ratio> ratio) {
         Objects.requireNonNull(ratio, "ratio");
         Gauge.builder(name, ratio, s -> percentValue(s.get())).description(description).tags(tags)
+                .strongReference(true)
                 .register(registry);
     }
 
