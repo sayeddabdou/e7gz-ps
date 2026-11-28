@@ -3655,6 +3655,14 @@ Do:
 Done when (write these as tests first where possible):
 - Tests written first, turned green by the Engine tasks.
 
+PO decisions 27-28 Nov 2026 (E7-90, Sayed):
+- Every allowed path of FRS §2.2 is driven end to end through the real commands, routes and deadline worker (not each value once), with the forbidden paths, every FR-TRN-31 pair possible in each state, and FR-TRN-03 to the second.
+- F1: a Venue Account disable leaves a WAITING_FOR_PLAYERS Tournament unchanged - it still takes players and its checkpoint still decides it (FRS §2.2 has no row; as its CONFIRMED and ACTIVE rows, FR-VEN-10).
+- F2: a test that is red because the engine is wrong is fixed in this task's PR; the Engine lane (Amr) reviews that part.
+- F3: an Emergency (resource or venue) in force at the checkpoint or the start fails it even when it is expected to end before the start (FR-TRN-15 read literally, FR-TRN-16, FR-TRN-17): CANCELLED with RESOURCE_EMERGENCY_OUTAGE or EMERGENCY_CLOSURE.
+- F4: F3's migration goes in this task's PR, with the .dbm, the change report, the migration lock, MigrationFilesTest and MigrationSafetyTest.
+- F5: a failed Tournament timer is recorded at its own fixed due time - its attempt counted, its error kept, backed off by the worker - and is never FAILED (the database keeps a live Tournament's timers PENDING at their boundaries).
+
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
 ```
