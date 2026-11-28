@@ -141,6 +141,12 @@ public final class ReportSeed {
      */
     public static UUID tournament(Venue venue, Activity activity, String status, String venueCost,
                                   String businessDate) {
+        return tournament(venue.id(), activity, status, venueCost, businessDate);
+    }
+
+    /** {@link #tournament(Venue, Activity, String, String, String)} for a venue planted elsewhere. */
+    public static UUID tournament(UUID venueId, Activity activity, String status, String venueCost,
+                                  String businessDate) {
         UUID id = UUID.randomUUID();
         Instant start = LocalDateTime.parse(businessDate + "T18:00").atZone(CAIRO).toInstant();
         PLANT.sql("""
@@ -153,7 +159,7 @@ public final class ReportSeed {
                                 CAST(:start AS timestamptz) + interval '120 minutes', 120,
                                 CAST(:start AS timestamptz) - interval '1 hour', 'PUBLIC', :cost, 0, 0, 0,
                                 :businessDate, gen_random_uuid(), :reason)""")
-                .param("id", id).param("venue", venue.id()).param("activity", activity.name())
+                .param("id", id).param("venue", venueId).param("activity", activity.name())
                 .param("playMode", activity == Activity.PLAYSTATION ? "SINGLE" : null).param("status", status)
                 .param("created", utc(start.minusSeconds(86_400))).param("start", utc(start))
                 .param("cost", new BigDecimal(venueCost)).param("businessDate", LocalDate.parse(businessDate))
