@@ -107,11 +107,27 @@ describe("live requests controller", () => {
     await waitFor(() => expect(screen.getByText("ready")).toBeTruthy());
     await waitFor(() => expect(streamRequest).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByTestId("tournament-version").textContent).toBe("1"));
-    expect(api.GET).toHaveBeenCalledTimes(1);
+    expect(api.GET).toHaveBeenCalledTimes(2);
   });
 
   it("invalidates tournament views on the polling fallback", async () => {
-    const get = vi.fn().mockResolvedValue({ data: { data: [], meta: { correlationId: "c-1", serverTime: "2026-10-12T15:00:00Z" } } });
+    const start = vi.fn();
+    class FakeAudioContext {
+      currentTime = 0; destination = {}; state = "running";
+      createGain() { return { connect: vi.fn(), gain: { exponentialRampToValueAtTime: vi.fn(), setValueAtTime: vi.fn() } }; }
+      createOscillator() { return { connect: vi.fn(), frequency: { value: 0 }, start, stop: vi.fn() }; }
+      resume() { return Promise.resolve(); }
+    }
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    let tournamentReads = 0;
+    const get = vi.fn().mockImplementation((path: string) => {
+      if (path === "/api/v1/venue/tournaments") {
+        tournamentReads += 1;
+        const ids = tournamentReads === 1 ? ["t-existing"] : ["t-existing", "t-new"];
+        return Promise.resolve({ data: { data: { items: ids.map((tournamentId) => ({ tournamentId })), nextCursor: null }, meta: { correlationId: "c-t", serverTime: "2026-10-12T15:00:00Z" } } });
+      }
+      return Promise.resolve({ data: { data: [], meta: { correlationId: "c-1", serverTime: "2026-10-12T15:00:00Z" } } });
+    });
     const api = {
       GET: get,
       POST: vi.fn(),
@@ -122,7 +138,9 @@ describe("live requests controller", () => {
       </LiveRequestsProvider>
     </MessagesContext.Provider>);
     await waitFor(() => expect(Number(screen.getByTestId("tournament-version").textContent)).toBeGreaterThanOrEqual(1));
-    expect(get.mock.calls.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole("button", { name: "enable sound" }));
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(tournamentReads).toBeGreaterThanOrEqual(2);
   });
 
   it("alerts once for a new tournament request and still invalidates on changes", async () => {
@@ -168,7 +186,7 @@ describe("live requests controller", () => {
     release?.(new Response(frames, { status: 200 }));
     await waitFor(() => expect(screen.getByTestId("tournament-version").textContent).toBe("3"));
     expect(start).toHaveBeenCalledTimes(1);
-    expect(api.GET).toHaveBeenCalledTimes(1);
+    expect(api.GET).toHaveBeenCalledTimes(2);
   });
 
   it("blocks double-submit and reuses the same Idempotency-Key when the same action is retried", async () => {
@@ -222,9 +240,9 @@ describe("live requests controller", () => {
       </LiveRequestsProvider>
     </MessagesContext.Provider>);
 
-    await waitFor(() => expect(api.GET).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "accept" }));
     await waitFor(() => expect(api.GET).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: "accept" }));
+    await waitFor(() => expect(api.GET).toHaveBeenCalledTimes(3));
   });
 
   it("stops reconnecting and shows an unavailable state when the stream returns 403", async () => {
