@@ -150,8 +150,7 @@ class CustomerActivationTest extends IntegrationTest {
     }
 
     /**
-     * A fixture of an account in its anonymised end state
- (FR-ACC-10, {@code ck_user_anonymised_pii}), inserted
+     * A fixture of an account in its anonymised end state (FR-ACC-10, {@code ck_user_anonymised_pii}), inserted
      * directly: the real O19 flow is tested above (E7-103). Only UPDATEs are guarded, so an INSERT can start here.
      */
     private UUID insertDeletedUser() {

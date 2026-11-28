@@ -131,6 +131,8 @@ public class AccountDeletions {
         Objects.requireNonNull(adminId, "adminId");
         Objects.requireNonNull(userId, "userId");
         String why = Objects.requireNonNull(reason, "reason").strip();
+        // The database checks these too (anonymise_user), but with plain RAISEs no guard identifier maps: without
+        // the Java checks a blank reason or a deleted account would answer 500 (arch 09 section 1.5).
         if (why.isEmpty()) {
             throw new ApiException(ApiErrorCode.VALIDATION_FAILED, "reason");
         }
@@ -236,12 +238,12 @@ public class AccountDeletions {
         }
     }
 
-    /** The Platform Admin's anonymisation; no Venue is in scope. */
+    /** The Platform Admin's anonymisation; no Venue is in scope, so the category selects no venue rule. */
     private record AdminCommand<R>(CommandScope scope, Function<CommandContext, R> body) implements Command<R> {
 
         @Override
         public EligibilityCategory eligibilityCategory() {
-            return EligibilityCategory.B_EXISTING_COMMITMENT_OPERATIONAL;
+            return EligibilityCategory.A_NEW_ACTIVITY_MARKETPLACE;
         }
 
         @Override

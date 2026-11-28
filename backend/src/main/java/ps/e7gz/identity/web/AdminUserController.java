@@ -104,7 +104,8 @@ public class AdminUserController {
                     + "removes the customer's Reviews from public view, makes every live Tournament participation "
                     + "INELIGIBLE/ACCOUNT_DELETED and completes the open deletion request, if any (deletionRequestId; "
                     + "null without one). Bookings, ledgers and audit are kept; the Wallet and Points are lost "
-                    + "(PCR-015). An account already deleted is ACCOUNT_DELETED.")
+                    + "(PCR-015). An account already deleted is ACCOUNT_DELETED: a client retrying after a lost answer "
+                    + "reads it as already done (no Idempotency-Key; ADR-015 scope).")
     @ApiError(status = 404, codes = ApiErrorCode.NOT_FOUND)
     @ApiError(status = 403, codes = ApiErrorCode.ACCOUNT_DELETED)
     public DataResponse<AdminUserAnonymisation> anonymise(@PathVariable UUID userId,

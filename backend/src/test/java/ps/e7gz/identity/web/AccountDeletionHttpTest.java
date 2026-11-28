@@ -245,6 +245,10 @@ class AccountDeletionHttpTest extends IntegrationTest {
         assertThat(item.path("fullName").asText()).as("PII gone").isEmpty();
         mvc.perform(get(REQUESTS).header("Authorization", admin()).param("cursor", "%%%"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(get(REQUESTS).header("Authorization", admin()).param("limit", "0"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(REQUESTS).header("Authorization", admin()).param("limit", "101"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

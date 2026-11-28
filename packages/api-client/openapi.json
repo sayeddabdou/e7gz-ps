@@ -23456,7 +23456,7 @@
     },
     "/api/v1/admin/users/{userId}/anonymise": {
       "post": {
-        "description": "Blanks name, email and password, tombstones the phone, ends every session and push device, removes the customer's Reviews from public view, makes every live Tournament participation INELIGIBLE/ACCOUNT_DELETED and completes the open deletion request, if any (deletionRequestId; null without one). Bookings, ledgers and audit are kept; the Wallet and Points are lost (PCR-015). An account already deleted is ACCOUNT_DELETED.",
+        "description": "Blanks name, email and password, tombstones the phone, ends every session and push device, removes the customer's Reviews from public view, makes every live Tournament participation INELIGIBLE/ACCOUNT_DELETED and completes the open deletion request, if any (deletionRequestId; null without one). Bookings, ledgers and audit are kept; the Wallet and Points are lost (PCR-015). An account already deleted is ACCOUNT_DELETED: a client retrying after a lost answer reads it as already done (no Idempotency-Key; ADR-015 scope).",
         "operationId": "adminAnonymiseUser",
         "parameters": [
           {
