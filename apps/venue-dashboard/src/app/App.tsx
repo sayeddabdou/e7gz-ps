@@ -13,6 +13,7 @@ import { BookingDetailScreen, BookingHistoryScreen, TodayBookingsScreen } from "
 import { ManualBookingScreen } from "../features/walk-in";
 import { OverviewScreen } from "../features/overview";
 import { OperationsScreen } from "../features/operations";
+import { TournamentCreateScreen, TournamentDetailScreen, TournamentsScreen } from "../features/tournaments";
 import { directionOf, messages, MessagesContext, type Language, type Messages } from "../i18n";
 import "../dashboard.css";
 
@@ -256,6 +257,22 @@ function OperationsRoute({ api }: { api: ReturnType<typeof createDashboardApiCli
   return <OperationsScreen api={api} onOpenHoursChange={(emergencyId) => navigate(`/maintenance/emergencies/${emergencyId}/hours`)} />;
 }
 
+function TournamentsRoute({ api }: { api: ReturnType<typeof createDashboardApiClient> }) {
+  const navigate = useNavigate();
+  const { enableSound, syncTournamentRequests, soundState, tournamentChangeVersion } = useLiveRequests();
+  return <TournamentsScreen api={api} enableSound={enableSound} syncTournamentRequests={syncTournamentRequests} onCreate={() => navigate("/tournaments/new")} onOpenTournament={(id) => navigate(`/tournaments/${id}`)} soundState={soundState} tournamentChangeVersion={tournamentChangeVersion} />;
+}
+
+function TournamentCreateRoute({ api }: { api: ReturnType<typeof createDashboardApiClient> }) {
+  const navigate = useNavigate();
+  return <TournamentCreateScreen api={api} onCancel={() => navigate("/tournaments")} onCreated={(id) => navigate(`/tournaments/${id}`)} />;
+}
+
+function TournamentDetailRoute({ api }: { api: ReturnType<typeof createDashboardApiClient> }) {
+  const navigate = useNavigate(); const { tournamentId } = useParams(); const { tournamentChangeVersion } = useLiveRequests();
+  return tournamentId ? <TournamentDetailScreen api={api} onBack={() => navigate("/tournaments")} tournamentChangeVersion={tournamentChangeVersion} tournamentId={tournamentId} /> : <Navigate replace to="/tournaments" />;
+}
+
 function EmergencyHoursRoute({ api }: { api: ReturnType<typeof createDashboardApiClient> }) {
   const { emergencyId } = useParams();
   return emergencyId ? <OpeningHoursEditor api={api} emergencyId={emergencyId} /> : <Navigate replace to="/maintenance" />;
@@ -426,6 +443,8 @@ function ProtectedShell({
                     <AvailabilitySchedule api={api} direction={direction} />
                   ) : route.path === "/maintenance" ? (
                     <OperationsRoute api={api} />
+                  ) : route.path === "/tournaments" ? (
+                    <TournamentsRoute api={api} />
                   ) : route.path === "/settings" ? (
                     <SettingsPage api={api} onLanguagePreference={onLanguagePreference} />
                   ) : (
@@ -437,6 +456,8 @@ function ProtectedShell({
             <Route path="/bookings/:bookingId" element={<BookingDetailRoute api={api} backTo="/bookings" />} />
             <Route path="/booking-history/:bookingId" element={<BookingDetailRoute api={api} backLabel={t.bookings.detail.backHistory} backTo="/booking-history" />} />
             <Route path="/maintenance/emergencies/:emergencyId/hours" element={<EmergencyHoursRoute api={api} />} />
+            <Route path="/tournaments/new" element={<TournamentCreateRoute api={api} />} />
+            <Route path="/tournaments/:tournamentId" element={<TournamentDetailRoute api={api} />} />
             <Route path="*" element={<Navigate replace to="/" />} />
           </Routes>
         </section>

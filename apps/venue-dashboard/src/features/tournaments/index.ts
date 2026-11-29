@@ -1,2 +1,3 @@
-// Filled by E7-96 (Tournaments).
-export {};
+export { TournamentsScreen } from "./TournamentsScreen";
+export { TournamentCreateScreen } from "./TournamentCreateScreen";
+export { TournamentDetailScreen } from "./TournamentDetailScreen";

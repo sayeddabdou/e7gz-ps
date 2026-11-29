@@ -50,6 +50,23 @@ export function LiveRequestsProvider({
     "Notification" in window && "serviceWorker" in navigator && "PushManager" in window ? "disabled" : "unsupported"
   ));
   const [bookingChangeVersion, setBookingChangeVersion] = useState(0);
+  const [tournamentChangeVersion, setTournamentChangeVersion] = useState(0);
+  const knownTournamentIds = useRef<Set<string> | undefined>(undefined);
+
+  const syncTournamentRequests = useCallback((ids: Iterable<string>, announceNew: boolean) => {
+    const incoming = [...ids];
+    if (!knownTournamentIds.current) {
+      knownTournamentIds.current = new Set(incoming);
+      alertQueue.current.seed("TOURNAMENT", incoming);
+      return;
+    }
+    for (const id of incoming) {
+      if (knownTournamentIds.current.has(id)) continue;
+      knownTournamentIds.current.add(id);
+      if (announceNew) alertQueue.current.receive({ type: "TOURNAMENT", id, reason: "REQUESTED" });
+      else alertQueue.current.seed("TOURNAMENT", [id]);
+    }
+  }, []);
 
   const errorMessage = useCallback((value: unknown) => {
     const code = apiErrorOf(value).code;
@@ -85,15 +102,27 @@ export function LiveRequestsProvider({
     }
   }, [api, errorMessage, t]);
 
-  useEffect(() => {
-    const timeout = window.setTimeout(() => { void refresh(); }, 0);
-    return () => window.clearTimeout(timeout);
-  }, [refresh]);
+  const refreshTournamentRequests = useCallback(async () => {
+    try {
+      const result = await api.GET("/api/v1/venue/tournaments", { params: { query: { limit: 100, status: "PENDING_VENUE_APPROVAL" } } });
+      const page = result.data?.data;
+      if (!page || !("items" in page) || !Array.isArray(page.items)) return;
+      syncTournamentRequests(page.items.map((item) => item.tournamentId), true);
+      setTournamentChangeVersion((value) => value + 1);
+    } catch {
+      // The SSE stream and next poll remain available; booking request state is independent.
+    }
+  }, [api, syncTournamentRequests]);
 
   useEffect(() => {
-    const interval = window.setInterval(() => { void refresh(); }, pollMilliseconds);
+    const timeout = window.setTimeout(() => { void refresh(); void refreshTournamentRequests(); }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [refresh, refreshTournamentRequests]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => { void refresh(); void refreshTournamentRequests(); }, pollMilliseconds);
     return () => window.clearInterval(interval);
-  }, [pollMilliseconds, refresh]);
+  }, [pollMilliseconds, refresh, refreshTournamentRequests]);
 
   useEffect(() => {
     let active = true;
@@ -121,7 +150,7 @@ export function LiveRequestsProvider({
           }
           if (!response.ok) throw new Error(`stream-${response.status}`);
           setStreamState("connected");
-          if (!first) await refresh();
+          if (!first) await Promise.all([refresh(), refreshTournamentRequests()]);
           first = false;
           const connectedAt = Date.now();
           await readVenueStream(response, (signal: VenueStreamSignal) => {
@@ -131,7 +160,7 @@ export function LiveRequestsProvider({
               void refresh();
               return;
             }
-            // TODO(E7-96): Refetch pending tournament requests once the Sprint 6 contract exposes them.
+            setTournamentChangeVersion((value) => value + 1);
           }, controller.signal);
           if (Date.now() - connectedAt >= 15_000) reconnectDelay = 1_000;
         } catch {
@@ -147,7 +176,7 @@ export function LiveRequestsProvider({
     };
     void run();
     return () => controller.abort();
-  }, [refresh, streamRequest]);
+  }, [refresh, refreshTournamentRequests, streamRequest]);
 
   const runAction = useCallback(async (
     bookingId: string,
@@ -226,9 +255,9 @@ export function LiveRequestsProvider({
   }, [api]);
 
   const value = useMemo<PendingRequestsViewModel>(() => ({
-    bookings, clockOffsetMs, loading, error, actionError, pendingAction, streamState, bookingChangeVersion,
+    bookings, clockOffsetMs, loading, error, actionError, pendingAction, streamState, bookingChangeVersion, tournamentChangeVersion, syncTournamentRequests,
     accept, reject, refresh: () => { void refresh(); }, soundState, pushState, enableSound, enablePush,
-  }), [accept, actionError, bookingChangeVersion, bookings, clockOffsetMs, enablePush, enableSound, error, loading, pendingAction, pushState, refresh, reject, soundState, streamState]);
+  }), [accept, actionError, bookingChangeVersion, bookings, clockOffsetMs, enablePush, enableSound, error, loading, pendingAction, pushState, refresh, reject, soundState, streamState, syncTournamentRequests, tournamentChangeVersion]);
 
   return <LiveRequestsContext.Provider value={value}>{children}</LiveRequestsContext.Provider>;
 }
