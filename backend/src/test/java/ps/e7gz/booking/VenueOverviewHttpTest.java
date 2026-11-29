@@ -32,6 +32,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import ps.e7gz.common.codes.Activity;
 import ps.e7gz.common.codes.AuthSubjectType;
 import ps.e7gz.common.codes.ConsoleType;
 import ps.e7gz.common.security.AccessTokens;
@@ -39,6 +40,7 @@ import ps.e7gz.support.IntegrationTest;
 import ps.e7gz.support.PostgresTestContainer;
 import ps.e7gz.support.boundary.TestClock;
 import ps.e7gz.support.boundary.TestClockConfig;
+import ps.e7gz.support.reports.ReportSeed;
 
 /**
  * E7-115 - {@code GET /api/v1/venue/overview} end to end (FR-VEN-35, FR-VEN-36, arch 09 section 4.1; arch 04 section
@@ -142,6 +144,23 @@ class VenueOverviewHttpTest extends IntegrationTest {
 
         assertThat(money(data, "todayRevenue")).isEqualTo("55.55");
         assertThat(data.path("todayBookings").asInt()).isEqualTo(3);
+    }
+
+    /**
+     * E7-104 (D11; FR-AUD-08, FR-TRN-30): a COMPLETED tournament's stored venue cost is revenue on its business date;
+     * a cancelled one counts nothing.
+     */
+    @Test
+    void aCompletedTournamentIsTodaysAndThisMonthsRevenueToo() throws Exception {
+        Venue venue = seededMonthEnd();
+        ReportSeed.tournament(venue.id(), Activity.PLAYSTATION, "COMPLETED", "200.00", "2031-05-31");
+        ReportSeed.tournament(venue.id(), Activity.PLAYSTATION, "COMPLETED", "10.00", "2031-05-30");
+        ReportSeed.tournament(venue.id(), Activity.PLAYSTATION, "CANCELLED", "999.00", "2031-05-31");
+
+        JsonNode data = overviewAt(venue, "2031-06-01T01:00");
+
+        assertThat(money(data, "todayRevenue")).as("298.50 + 200.00").isEqualTo("498.50");
+        assertThat(money(data, "monthRevenue")).as("378.50 + 200.00 + 10.00").isEqualTo("588.50");
     }
 
     @Test

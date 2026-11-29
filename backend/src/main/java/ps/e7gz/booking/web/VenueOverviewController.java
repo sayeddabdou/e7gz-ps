@@ -39,8 +39,8 @@ public class VenueOverviewController {
     @Operation(operationId = "venueGetOverview",
             summary = "Today's and this month's revenue, today's bookings and pending requests (FR-VEN-35)",
             description = "For the signed-in account's own venue. Today and this month are business dates in the "
-                    + "venue's time zone (arch 04 §4.3). Revenue counts only COMPLETED bookings, online and manual "
-                    + "(tournament revenue joins in Sprint 6); CONFIRMED, ACTIVE and every cancelled or rejected booking "
+                    + "venue's time zone (arch 04 §4.3). Revenue counts COMPLETED bookings, online and manual, "
+                    + "and COMPLETED tournaments (E7-104); CONFIRMED, ACTIVE and every cancelled or rejected one "
                     + "count nothing (PO decision 6 Oct 2026). No payment method, cash/card split or reconciliation "
                     + "field (FR-VEN-36). Every number comes from here: the Dashboard sums nothing.")
     public DataResponse<VenueOverview> get(@AuthenticationPrincipal AuthenticatedSubject venue) {
@@ -50,8 +50,10 @@ public class VenueOverviewController {
     /** FR-VEN-35: the four figures of the Overview page. */
     @Schema(name = "VenueOverview")
     public record VenueOverview(
-            @NotNull @Schema(description = "COMPLETED bookings on today's business date.") MoneyView todayRevenue,
-            @NotNull @Schema(description = "COMPLETED bookings from the first business date of this month to today.")
+            @NotNull @Schema(description = "COMPLETED bookings and tournaments on today's business date.")
+            MoneyView todayRevenue,
+            @NotNull @Schema(description = "COMPLETED bookings and tournaments from the first business date of this "
+                    + "month to today.")
             MoneyView monthRevenue,
             @NotNull @Schema(description = "Every booking of this venue on today's business date, online and manual, "
                     + "whatever its status — cancelled, rejected and no-show included (PO decision 11 Oct 2026, "
