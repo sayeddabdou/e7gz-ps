@@ -238,10 +238,13 @@ describe("customer profile", () => {
 
   it("maps a forbidden profile load without exposing backend text", async () => {
     const api = profileApi({ getProfile: jest.fn().mockResolvedValue({ ok: false, code: "FORBIDDEN" }) });
-    render(<ProfileScreen api={api} onLogout={jest.fn()} />);
+    const onOpenAccountDeletion = jest.fn();
+    render(<ProfileScreen api={api} onLogout={jest.fn()} onOpenAccountDeletion={onOpenAccountDeletion} />);
 
     expect(await screen.findByText("This account cannot perform that action.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    expect(onOpenAccountDeletion).toHaveBeenCalledTimes(1);
   });
 
   it("logs out after a successful password reset", async () => {

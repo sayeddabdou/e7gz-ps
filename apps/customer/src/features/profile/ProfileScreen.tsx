@@ -188,6 +188,7 @@ export function ProfileScreen({
         <Text accessibilityRole="header" style={styles.title}>{t.profile.title}</Text>
         {error ? <Notice kind="error">{error}</Notice> : null}
         <PrimaryButton label={t.profile.retry} onPress={reload} />
+        {onOpenAccountDeletion ? <SecondaryButton label={t.profile.deleteAccount} onPress={onOpenAccountDeletion} /> : null}
         <LogoutButton onLogout={onLogout} />
       </View>
     );

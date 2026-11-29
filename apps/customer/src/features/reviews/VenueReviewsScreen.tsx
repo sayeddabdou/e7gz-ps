@@ -263,8 +263,8 @@ export function VenueReviewsScreen({
           {reporting?.reviewId === review.reviewId ? (
             <View style={styles.confirmation}>
               <Text style={styles.cardTitle}>{t.reviews.reportTitle}</Text>
-              <LabeledInput label={t.reviews.reportReason} value={reportReason} onChangeText={(value) => { setReportReason(value); setActionError(undefined); }} />
-              <LabeledInput label={t.reviews.reportDetails} value={reportDetails} onChangeText={setReportDetails} multiline />
+              <LabeledInput label={t.reviews.reportReason} value={reportReason} onChangeText={(value) => { setReportReason(value); setActionError(undefined); }} maxLength={500} />
+              <LabeledInput label={t.reviews.reportDetails} value={reportDetails} onChangeText={setReportDetails} maxLength={2000} multiline />
               <Pressable accessibilityRole="button" disabled={busy} onPress={submitReport} style={styles.primaryButton}><Text style={styles.inverse}>{t.reviews.reportSubmit}</Text></Pressable>
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => setReporting(undefined)} style={styles.secondaryButton}><Text style={styles.link}>{t.reviews.cancel}</Text></Pressable>
             </View>
@@ -290,7 +290,7 @@ function ReviewForm({ rating, comment, editing, busy, onRating, onComment, onSub
       <Text style={styles.cardTitle}>{editing ? t.reviews.editReview : t.reviews.writeReview}</Text>
       <Text style={styles.label}>{t.reviews.rating}</Text>
       <View style={styles.ratingOptions}>{[1, 2, 3, 4, 5].map((value) => <Pressable key={value} accessibilityLabel={t.reviews.ratingOption(value)} accessibilityRole="button" accessibilityState={{ selected: rating === value }} onPress={() => onRating(value)} style={[styles.ratingButton, rating === value && styles.ratingSelected]}><Text style={rating === value ? styles.inverse : styles.link}>{value}</Text></Pressable>)}</View>
-      <LabeledInput label={t.reviews.comment} value={comment} onChangeText={onComment} multiline />
+      <LabeledInput label={t.reviews.comment} value={comment} onChangeText={onComment} maxLength={2000} multiline />
       <Pressable accessibilityRole="button" disabled={busy} onPress={onSubmit} style={styles.primaryButton}><Text style={styles.inverse}>{editing ? t.reviews.saveEdit : t.reviews.save}</Text></Pressable>
       {onCancel ? <Pressable accessibilityRole="button" disabled={busy} onPress={onCancel} style={styles.secondaryButton}><Text style={styles.link}>{t.reviews.cancel}</Text></Pressable> : null}
     </View>
