@@ -131,6 +131,19 @@ describe("VenueReviewsScreen", () => {
     expect(writes).toContainEqual({ reason: "Abusive language", details: "Insults staff by name" });
   });
 
+  it("clears an unfinished report when it is cancelled and reopened", async () => {
+    render(<VenueReviewsScreen api={reviewClient()} venueId={mine.venueId} venueName="Abdallah Gaming Lounge" onBack={jest.fn()} />);
+
+    fireEvent.press(await screen.findByRole("button", { name: "Report" }));
+    fireEvent.changeText(screen.getByLabelText("Reason"), "Draft reason");
+    fireEvent.changeText(screen.getByLabelText("Details (optional)"), "Draft details");
+    fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.press(screen.getByRole("button", { name: "Report" }));
+
+    expect(screen.getByLabelText("Reason").props.value).toBe("");
+    expect(screen.getByLabelText("Details (optional)").props.value).toBe("");
+  });
+
   it("confirms a block and refreshes the list so the blocked author's review disappears", async () => {
     render(<VenueReviewsScreen api={reviewClient({ pages: [[publicReview], []] })} venueId={mine.venueId} venueName="Abdallah Gaming Lounge" onBack={jest.fn()} />);
 

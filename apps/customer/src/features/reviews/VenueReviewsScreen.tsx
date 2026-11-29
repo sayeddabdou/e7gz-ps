@@ -257,7 +257,7 @@ export function VenueReviewsScreen({
           <View style={styles.row}><Text style={styles.cardTitle}>{review.username}</Text><Text style={styles.stars}>{stars(review.rating)}</Text></View>
           <Text style={styles.body}>{review.comment}</Text>
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={() => { setActionError(undefined); setReporting(review); setBlocking(undefined); }} style={styles.smallButton}><Text style={styles.link}>{t.reviews.report}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { setActionError(undefined); setReportReason(""); setReportDetails(""); setReporting(review); setBlocking(undefined); }} style={styles.smallButton}><Text style={styles.link}>{t.reviews.report}</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => { setActionError(undefined); setBlocking(review); setReporting(undefined); }} style={styles.smallButton}><Text style={styles.danger}>{t.reviews.block}</Text></Pressable>
           </View>
           {reporting?.reviewId === review.reviewId ? (
@@ -266,7 +266,7 @@ export function VenueReviewsScreen({
               <LabeledInput label={t.reviews.reportReason} value={reportReason} onChangeText={(value) => { setReportReason(value); setActionError(undefined); }} maxLength={500} />
               <LabeledInput label={t.reviews.reportDetails} value={reportDetails} onChangeText={setReportDetails} maxLength={2000} multiline />
               <Pressable accessibilityRole="button" disabled={busy} onPress={submitReport} style={styles.primaryButton}><Text style={styles.inverse}>{t.reviews.reportSubmit}</Text></Pressable>
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => setReporting(undefined)} style={styles.secondaryButton}><Text style={styles.link}>{t.reviews.cancel}</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setReporting(undefined); setReportReason(""); setReportDetails(""); }} style={styles.secondaryButton}><Text style={styles.link}>{t.reviews.cancel}</Text></Pressable>
             </View>
           ) : null}
           {blocking?.reviewId === review.reviewId ? (
