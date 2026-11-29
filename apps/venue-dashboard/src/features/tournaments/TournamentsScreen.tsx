@@ -38,6 +38,10 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const requestVersion = useRef(0);
+  const itemsRef = useRef<Listing[]>([]);
+  const activeQueryRef = useRef<string | undefined>(undefined);
+  const nextCursorRef = useRef<string | null>(null);
+  const refreshedExpiredRequests = useRef(new Set<string>());
   const retryKey = useRef<{ signature: string; key: string } | undefined>(undefined);
   const pendingRef = useRef(false);
 
@@ -48,7 +52,20 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
 
   const load = useCallback(async (cursor?: string) => {
     const version = ++requestVersion.current;
-    if (cursor) setLoadingMore(true); else setLoading(true);
+    const queryKey = JSON.stringify(query);
+    const backgroundRefresh = !cursor && activeQueryRef.current === queryKey;
+    if (cursor) {
+      setLoadingMore(true);
+    } else if (backgroundRefresh) {
+      setLoading(itemsRef.current.length === 0);
+    } else {
+      activeQueryRef.current = queryKey;
+      itemsRef.current = [];
+      nextCursorRef.current = null;
+      setItems([]);
+      setNextCursor(null);
+      setLoading(true);
+    }
     try {
       const result = await api.GET("/api/v1/venue/tournaments", { params: { query: { ...query, ...(cursor ? { cursor } : {}) } } });
       if (version !== requestVersion.current) return;
@@ -57,9 +74,23 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
         return;
       }
       setClockOffsetMs(clockOffsetFrom(result.data.meta.serverTime, Date.now()));
-      setItems((previous) => cursor ? [...previous, ...result.data!.data.items] : result.data!.data.items);
+      setItems((previous) => {
+        const received = result.data!.data.items;
+        const combined = cursor
+          ? [...previous, ...received.filter((item) => !previous.some((candidate) => candidate.tournamentId === item.tournamentId))]
+          : backgroundRefresh && query.ended
+            ? [...received, ...previous.filter((item) => !received.some((candidate) => candidate.tournamentId === item.tournamentId))]
+            : received;
+        itemsRef.current = combined;
+        return combined;
+      });
       if (query.status === "PENDING_VENUE_APPROVAL") syncTournamentRequests?.(result.data.data.items.map((item) => item.tournamentId), !cursor);
-      setNextCursor(result.data.data.nextCursor);
+      if (!backgroundRefresh || !query.ended) {
+        nextCursorRef.current = result.data.data.nextCursor;
+        setNextCursor(result.data.data.nextCursor);
+      } else {
+        setNextCursor(nextCursorRef.current);
+      }
       setError(undefined);
     } catch {
       if (version === requestVersion.current) setError(t.errors.network);
@@ -70,6 +101,15 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
 
   useEffect(() => { const timeout = window.setTimeout(() => { void load(); }, 0); return () => { window.clearTimeout(timeout); requestVersion.current += 1; }; }, [load, tournamentChangeVersion]);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1_000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => {
+    if (tab !== "requests") return;
+    const expired = items.filter((item) => item.approvalExpiresAt
+      && approvalSecondsRemaining(item.approvalExpiresAt, clockOffsetMs, now) <= 0
+      && !refreshedExpiredRequests.current.has(item.tournamentId));
+    if (expired.length === 0) return;
+    expired.forEach((item) => refreshedExpiredRequests.current.add(item.tournamentId));
+    void load();
+  }, [clockOffsetMs, items, load, now, tab]);
 
   const decide = (item: Listing, action: "approve" | "reject") => {
     if (pendingRef.current) return;
@@ -104,8 +144,10 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
     {tab === "requests" && soundState === "unsupported" ? <p style={s.notice}>{t.soundUnsupported}</p> : null}
     {tab === "current" ? <label style={s.field}><span>{t.tabs.current}</span><select style={s.input} value={currentStatus} onChange={(event) => setCurrentStatus(event.target.value as CurrentStatus)}>{(Object.keys(t.currentStatuses) as CurrentStatus[]).map((status) => <option key={status} value={status}>{t.currentStatuses[status]}</option>)}</select></label> : null}
     {actionError ? <p role="alert" style={s.error}>{actionError}</p> : null}
-    {loading ? <p role="status">{t.loading}</p> : error ? <div role="alert"><p style={s.error}>{error}</p><button style={s.secondary} type="button" onClick={() => void load()}>{t.retry}</button></div> : items.length === 0 ? <p>{t.empty[tab]}</p> : <ul style={s.list}>{items.map((item) => {
+    {error ? <div role="alert"><p style={s.error}>{error}</p><button style={s.secondary} type="button" onClick={() => void load()}>{t.retry}</button></div> : null}
+    {loading && items.length === 0 ? <p role="status">{t.loading}</p> : !error && items.length === 0 ? <p>{t.empty[tab]}</p> : items.length > 0 ? <ul style={s.list}>{items.map((item) => {
       const remaining = approvalSecondsRemaining(item.approvalExpiresAt, clockOffsetMs, now);
+      const approvalExpired = tab === "requests" && remaining <= 0;
       return <li key={item.tournamentId}><article style={s.card}>
         <button style={s.secondary} type="button" onClick={() => onOpenTournament(item.tournamentId)}><strong>{item.creatorUsername ? <StoredText>{item.creatorUsername}</StoredText> : t.hostTypes.VENUE}</strong></button>
         <span>{tournamentStatusText(item.status, messages)}</span>
@@ -116,9 +158,9 @@ export function TournamentsScreen({ api, tournamentChangeVersion, soundState, en
         <span>{t.fields.venueCost}: {formatMoney(item.venueCost, locale)}</span>
         {item.approvalExpiresAt ? <span>{t.approvalTime}: {formatCountdown(remaining, locale)}</span> : null}
         {item.terminalReason ? <strong>{tournamentTerminalReasonText(item.terminalReason, messages)}</strong> : null}
-        {tab === "requests" ? <div style={s.actions}><button disabled={Boolean(pendingAction)} style={s.button} type="button" onClick={() => decide(item, "approve")}>{pendingAction === `${item.tournamentId}:approve` ? t.approving : t.approve}</button><button disabled={Boolean(pendingAction)} style={s.secondary} type="button" onClick={() => decide(item, "reject")}>{pendingAction === `${item.tournamentId}:reject` ? t.rejecting : t.reject}</button></div> : null}
+        {tab === "requests" ? <div style={s.actions}><button disabled={Boolean(pendingAction) || approvalExpired} style={s.button} type="button" onClick={() => decide(item, "approve")}>{pendingAction === `${item.tournamentId}:approve` ? t.approving : t.approve}</button><button disabled={Boolean(pendingAction) || approvalExpired} style={s.secondary} type="button" onClick={() => decide(item, "reject")}>{pendingAction === `${item.tournamentId}:reject` ? t.rejecting : t.reject}</button></div> : null}
       </article></li>;
-    })}</ul>}
+    })}</ul> : null}
     {nextCursor && !loading ? <button disabled={loadingMore} style={s.secondary} type="button" onClick={() => void load(nextCursor)}>{loadingMore ? t.loadingMore : t.loadMore}</button> : null}
   </section>;
 }

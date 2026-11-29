@@ -518,6 +518,7 @@ const en = {
       terminate: "Operational termination", terminateConfirm: "End this active tournament because of this incident?",
       keep: "Keep tournament", confirmCancel: "Yes, cancel tournament", confirmTerminate: "Yes, end tournament",
       pinHelp: "Enter the four-digit Owner PIN for this protected action.", reasonHelp: "Explain the tournament-specific operational incident.",
+      reasonCount: (count: number) => `${count} / 500 characters`,
     },
     errors: {
       VALIDATION_FAILED: "Check the tournament information and try again.",
@@ -1181,6 +1182,7 @@ const ar: Messages = {
       terminate: "إنهاء تشغيلي", terminateConfirm: "هل تريد إنهاء هذه البطولة النشطة بسبب هذه الواقعة؟",
       keep: "الإبقاء على البطولة", confirmCancel: "نعم، إلغاء البطولة", confirmTerminate: "نعم، إنهاء البطولة",
       pinHelp: "أدخل رمز المالك المكوّن من أربعة أرقام لهذا الإجراء المحمي.", reasonHelp: "اشرح الواقعة التشغيلية الخاصة بالبطولة.",
+      reasonCount: (count: number) => `${formatNumber(count, "ar-EG")} / ٥٠٠ حرف`,
     },
     errors: {
       VALIDATION_FAILED: "راجع بيانات البطولة وحاول مرة أخرى.",

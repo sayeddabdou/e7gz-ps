@@ -68,6 +68,38 @@ describe("venue tournament detail", () => {
     expect(post.mock.calls[0]![1].body).toEqual({ ownerPassword: "1234", reason: "Power failure" });
   });
 
+  it("limits the termination reason and shows its character count", async () => {
+    renderDetail({ ...base, status: "ACTIVE" });
+    await screen.findByText(/9\/16/u); fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.terminate }));
+    const reason = screen.getByLabelText(messages.en.tournaments.fields.terminationReason) as HTMLTextAreaElement;
+    expect(reason.maxLength).toBe(500);
+    expect(screen.getByText(messages.en.tournaments.detail.reasonCount(0))).toBeTruthy();
+    fireEvent.change(reason, { target: { value: "Power failure" } });
+    expect(screen.getByText(messages.en.tournaments.detail.reasonCount(13))).toBeTruthy();
+  });
+
+  it("keeps only digits in the Owner PIN", async () => {
+    renderDetail({ ...base, status: "CONFIRMED" });
+    await screen.findByText(/9\/16/u); fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.cancel }));
+    const pin = screen.getByLabelText(messages.en.tournaments.fields.ownerPin) as HTMLInputElement;
+    fireEvent.change(pin, { target: { value: "1a2b34" } });
+    expect(pin.value).toBe("1234");
+  });
+
+  it("closes a protected action dialog when a refresh changes the tournament status", async () => {
+    const get = vi.fn()
+      .mockResolvedValueOnce({ data: { data: { ...base, status: "CONFIRMED" }, meta: { correlationId: "c", serverTime: "2026-11-28T12:00:00Z" } } })
+      .mockResolvedValueOnce({ data: { data: { ...base, status: "ACTIVE" }, meta: { correlationId: "c", serverTime: "2026-11-28T12:00:01Z" } } });
+    const api = { GET: get, POST: vi.fn() } as unknown as ApiClient;
+    const rendered = render(<MessagesContext.Provider value={messages.en}><TournamentDetailScreen api={api} onBack={vi.fn()} tournamentChangeVersion={0} tournamentId="t-1" /></MessagesContext.Provider>);
+    await screen.findByText(/9\/16/u); fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.detail.cancel }));
+    expect(screen.getByLabelText(messages.en.tournaments.fields.ownerPin)).toBeTruthy();
+
+    rendered.rerender(<MessagesContext.Provider value={messages.en}><TournamentDetailScreen api={api} onBack={vi.fn()} tournamentChangeVersion={1} tournamentId="t-1" /></MessagesContext.Provider>);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("button", { name: messages.en.tournaments.detail.confirmCancel })).toBeNull());
+  });
+
   it("clears the PIN and fails closed when secure fingerprinting is unavailable", async () => {
     const original = globalThis.crypto;
     vi.stubGlobal("crypto", { getRandomValues: original.getRandomValues.bind(original), randomUUID: original.randomUUID.bind(original) });

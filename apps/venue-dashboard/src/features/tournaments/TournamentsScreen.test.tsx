@@ -63,6 +63,67 @@ describe("venue tournament lists", () => {
     expect(screen.queryByText("player01")).toBeNull();
   });
 
+  it("keeps the current rows visible during a background refresh", async () => {
+    let resolveRefresh: ((value: ReturnType<typeof response>) => void) | undefined;
+    const refresh = new Promise<ReturnType<typeof response>>((resolve) => { resolveRefresh = resolve; });
+    const get = vi.fn().mockResolvedValueOnce(response()).mockReturnValueOnce(refresh);
+    const api = { GET: get, POST: vi.fn() } as unknown as ApiClient;
+    const props = { api, enableSound: vi.fn(), onCreate: vi.fn(), onOpenTournament: vi.fn(), soundState: "disabled" as const };
+    const rendered = render(<MessagesContext.Provider value={messages.en}><TournamentsScreen {...props} tournamentChangeVersion={0} /></MessagesContext.Provider>);
+    await screen.findByText("player01");
+
+    rendered.rerender(<MessagesContext.Provider value={messages.en}><TournamentsScreen {...props} tournamentChangeVersion={1} /></MessagesContext.Provider>);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("player01")).toBeTruthy();
+    expect(screen.queryByText(messages.en.tournaments.loading)).toBeNull();
+
+    resolveRefresh?.(response());
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+  });
+
+  it("disables an expired request and refreshes it once", async () => {
+    const expired = { ...listing, approvalExpiresAt: "2026-11-28T11:59:59Z" };
+    const get = vi.fn().mockResolvedValue(response([expired]));
+    view({ GET: get, POST: vi.fn() } as unknown as ApiClient);
+    await screen.findByText("player01");
+
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect((screen.getByRole("button", { name: messages.en.tournaments.approve }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: messages.en.tournaments.reject }) as HTMLButtonElement).disabled).toBe(true);
+    await new Promise((resolve) => window.setTimeout(resolve, 10));
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders a pending request even when its approval expiry is absent", async () => {
+    const get = vi.fn().mockResolvedValue(response([{ ...listing, approvalExpiresAt: null }]));
+    view({ GET: get, POST: vi.fn() } as unknown as ApiClient);
+    await screen.findByText("player01");
+    expect(screen.queryByText(new RegExp(messages.en.tournaments.approvalTime, "u"))).toBeNull();
+  });
+
+  it("keeps loaded ended pages and their cursor state during a background refresh", async () => {
+    const endedOne = { ...listing, tournamentId: "ended-1", creatorUsername: "ended-one", status: "COMPLETED", approvalExpiresAt: null } as const;
+    const endedTwo = { ...endedOne, tournamentId: "ended-2", creatorUsername: "ended-two" };
+    const get = vi.fn()
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response([endedOne], "page-2"))
+      .mockResolvedValueOnce(response([endedTwo]))
+      .mockResolvedValueOnce(response([endedOne], "page-2"));
+    const api = { GET: get, POST: vi.fn() } as unknown as ApiClient;
+    const props = { api, enableSound: vi.fn(), onCreate: vi.fn(), onOpenTournament: vi.fn(), soundState: "disabled" as const };
+    const rendered = render(<MessagesContext.Provider value={messages.en}><TournamentsScreen {...props} tournamentChangeVersion={0} /></MessagesContext.Provider>);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.tabs.ended }));
+    await screen.findByText("ended-one");
+    fireEvent.click(screen.getByRole("button", { name: messages.en.tournaments.loadMore }));
+    await screen.findByText("ended-two");
+
+    rendered.rerender(<MessagesContext.Provider value={messages.en}><TournamentsScreen {...props} tournamentChangeVersion={1} /></MessagesContext.Provider>);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(4));
+    expect(screen.getByText("ended-two")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: messages.en.tournaments.loadMore })).toBeNull();
+  });
+
   it("reuses a decision key after network failure and refreshes a passed deadline", async () => {
     const post = vi.fn()
       .mockRejectedValueOnce(new Error("offline"))
