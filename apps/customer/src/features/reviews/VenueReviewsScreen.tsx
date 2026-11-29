@@ -16,12 +16,14 @@ export function VenueReviewsScreen({
   venueId,
   venueName,
   onBack,
+  onOpenProfile,
   idempotencyKeyFactory = createIdempotencyKey,
 }: {
   api: ApiClient;
   venueId: string;
   venueName: string;
   onBack(): void;
+  onOpenProfile?(): void;
   idempotencyKeyFactory?: () => string;
 }) {
   const [items, setItems] = useState<VenueReview[]>([]);
@@ -33,8 +35,9 @@ export function VenueReviewsScreen({
   const [actionError, setActionError] = useState<string>();
   const [success, setSuccess] = useState<string>();
   const [editing, setEditing] = useState(false);
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState<number>();
   const [comment, setComment] = useState("");
+  const [phoneVerified, setPhoneVerified] = useState<boolean>();
   const [reporting, setReporting] = useState<VenueReview>();
   const [reportReason, setReportReason] = useState("");
   const [reportDetails, setReportDetails] = useState("");
@@ -44,6 +47,7 @@ export function VenueReviewsScreen({
   const requestVersion = useRef(0);
   const nextCursorRef = useRef<string | null>(null);
   const attempts = useRef<Record<string, Attempt | undefined>>({});
+  const editingRef = useRef(false);
 
   const attemptKey = useCallback((action: string, fingerprint: string) => {
     const current = attempts.current[action];
@@ -67,7 +71,8 @@ export function VenueReviewsScreen({
         params: { path: { venueId }, query: { limit: 20, ...(append && nextCursorRef.current ? { cursor: nextCursorRef.current } : {}) } },
       });
       const ownPromise = append ? undefined : api.GET("/api/v1/customer/venues/{venueId}/review", { params: { path: { venueId } } });
-      const [listResult, ownResult] = await Promise.all([listPromise, ownPromise]);
+      const profilePromise = append ? undefined : api.GET("/api/v1/customer/profile");
+      const [listResult, ownResult, profileResult] = await Promise.all([listPromise, ownPromise, profilePromise]);
       if (version !== requestVersion.current) return;
       if (!listResult.data) {
         setLoadError(reviewErrorMessage(errorCodeOf(listResult.error)));
@@ -81,14 +86,17 @@ export function VenueReviewsScreen({
       if (ownResult) {
         if (ownResult.data) {
           setMyReview(ownResult.data.data);
-          setRating(ownResult.data.data.rating);
-          setComment(ownResult.data.data.comment);
+          if (!editingRef.current) {
+            setRating(ownResult.data.data.rating);
+            setComment(ownResult.data.data.comment);
+          }
         } else if (errorCodeOf(ownResult.error) === "NOT_FOUND") {
           setMyReview(null);
         } else {
           setLoadError(reviewErrorMessage(errorCodeOf(ownResult.error)));
         }
       }
+      if (profileResult?.data) setPhoneVerified(profileResult.data.data.phoneVerified);
     } catch {
       if (version === requestVersion.current) setLoadError(t.reviews.errors.unexpected);
     } finally {
@@ -113,42 +121,56 @@ export function VenueReviewsScreen({
     }
   };
 
-  const saveReview = () => run(async () => {
-    const body = { rating, comment };
+  const saveReview = () => {
+    if (!rating) {
+      setActionError(t.reviews.errors.ratingRequired);
+      return;
+    }
+    const trimmedComment = comment.trim();
+    if (!trimmedComment) {
+      setActionError(t.reviews.errors.commentRequired);
+      return;
+    }
+    void run(async () => {
+    const body = { rating, comment: trimmedComment };
     const action = myReview ? "edit" : "create";
     const key = attemptKey(action, JSON.stringify(body));
     try {
       const result = myReview
         ? await api.PATCH("/api/v1/customer/venues/{venueId}/review", { body, params: { path: { venueId }, header: { "Idempotency-Key": key } } })
         : await api.POST("/api/v1/customer/venues/{venueId}/review", { body, params: { path: { venueId }, header: { "Idempotency-Key": key } } });
-      clearAttempt(action);
       if (!result.data) {
+        if (isDefinitiveRejection(result.response.status)) clearAttempt(action);
         setActionError(reviewErrorMessage(errorCodeOf(result.error)));
         return;
       }
+      clearAttempt(action);
       setMyReview(result.data.data);
       setItems((current) => current.map((item) => item.mine ? { ...item, rating: result.data.data.rating, comment: result.data.data.comment, updatedAt: result.data.data.updatedAt } : item));
+      editingRef.current = false;
       setEditing(false);
       setSuccess(myReview ? t.reviews.updated : t.reviews.submitted);
     } catch {
       setActionError(t.reviews.errors.unexpected);
     }
-  });
+    });
+  };
 
   const deleteReview = () => run(async () => {
     const action = "delete";
     const key = attemptKey(action, venueId);
     try {
       const result = await api.DELETE("/api/v1/customer/venues/{venueId}/review", { params: { path: { venueId }, header: { "Idempotency-Key": key } } });
-      clearAttempt(action);
       if (!result.response.ok) {
+        if (isDefinitiveRejection(result.response.status)) clearAttempt(action);
         setActionError(reviewErrorMessage(errorCodeOf(result.error)));
         return;
       }
+      clearAttempt(action);
       setMyReview(null);
       setItems((current) => current.filter((item) => !item.mine));
       setConfirmDelete(false);
-      setRating(5);
+      setRating(undefined);
       setComment("");
       setSuccess(t.reviews.deleted);
     } catch {
@@ -171,8 +193,8 @@ export function VenueReviewsScreen({
           body,
           params: { path: { reviewId: reporting.reviewId }, header: { "Idempotency-Key": key } },
         });
-        clearAttempt(action);
         if (!result.data) {
+          if (isDefinitiveRejection(result.response.status)) clearAttempt(action);
           const code = errorCodeOf(result.error);
           setActionError(reviewErrorMessage(code));
           if (code === "REVIEW_REPORT_ALREADY_OPEN") {
@@ -182,6 +204,7 @@ export function VenueReviewsScreen({
           }
           return;
         }
+        clearAttempt(action);
         setReporting(undefined);
         setReportReason("");
         setReportDetails("");
@@ -201,11 +224,12 @@ export function VenueReviewsScreen({
         const result = await api.POST("/api/v1/customer/reviews/{reviewId}/block-author", {
           params: { path: { reviewId: blocking.reviewId }, header: { "Idempotency-Key": key } },
         });
-        clearAttempt(action);
         if (!result.data) {
+          if (isDefinitiveRejection(result.response.status)) clearAttempt(action);
           setActionError(reviewErrorMessage(errorCodeOf(result.error)));
           return;
         }
+        clearAttempt(action);
         setBlocking(undefined);
         setSuccess(t.reviews.blocked);
         await load();
@@ -235,7 +259,7 @@ export function VenueReviewsScreen({
           <View style={styles.row}><Text style={styles.stars}>{stars(myReview.rating)}</Text><Text style={styles.status}>{reviewStatusText[myReview.status]}</Text></View>
           <Text style={styles.body}>{myReview.comment}</Text>
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={() => setEditing(true)} style={styles.smallButton}><Text style={styles.link}>{t.reviews.edit}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { if (phoneVerified === false) setActionError(t.reviews.errors.phoneVerificationRequired); else { editingRef.current = true; setEditing(true); } }} style={styles.smallButton}><Text style={styles.link}>{t.reviews.edit}</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => setConfirmDelete(true)} style={styles.smallButton}><Text style={styles.danger}>{t.reviews.delete}</Text></Pressable>
           </View>
           {confirmDelete ? (
@@ -246,8 +270,13 @@ export function VenueReviewsScreen({
             </View>
           ) : null}
         </View>
+      ) : phoneVerified === false ? (
+        <View style={styles.card}>
+          <Notice kind="error" text={t.reviews.errors.phoneVerificationRequired} />
+          {onOpenProfile ? <Pressable accessibilityRole="button" onPress={onOpenProfile} style={styles.secondaryButton}><Text style={styles.link}>{t.reviews.goToProfile}</Text></Pressable> : null}
+        </View>
       ) : (
-        <ReviewForm rating={rating} comment={comment} editing={editing} busy={busy} onRating={setRating} onComment={setComment} onSubmit={() => void saveReview()} onCancel={editing ? () => { setEditing(false); setRating(myReview?.rating ?? 5); setComment(myReview?.comment ?? ""); } : undefined} />
+        <ReviewForm rating={rating} comment={comment} editing={editing} busy={busy} onRating={(value) => { setRating(value); setActionError(undefined); }} onComment={(value) => { setComment(value); setActionError(undefined); }} onSubmit={saveReview} onCancel={editing ? () => { editingRef.current = false; setEditing(false); setRating(myReview?.rating); setComment(myReview?.comment ?? ""); } : undefined} />
       )}
 
       <Text style={styles.sectionTitle}>{t.reviews.title}</Text>
@@ -284,7 +313,7 @@ export function VenueReviewsScreen({
   );
 }
 
-function ReviewForm({ rating, comment, editing, busy, onRating, onComment, onSubmit, onCancel }: { rating: number; comment: string; editing: boolean; busy: boolean; onRating(value: number): void; onComment(value: string): void; onSubmit(): void; onCancel?: (() => void) | undefined }) {
+function ReviewForm({ rating, comment, editing, busy, onRating, onComment, onSubmit, onCancel }: { rating: number | undefined; comment: string; editing: boolean; busy: boolean; onRating(value: number): void; onComment(value: string): void; onSubmit(): void; onCancel?: (() => void) | undefined }) {
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>{editing ? t.reviews.editReview : t.reviews.writeReview}</Text>
@@ -307,6 +336,7 @@ function Notice({ kind, text }: { kind: "error" | "success"; text: string }) {
 
 function stars(rating: number) { return `${"★".repeat(rating)}${"☆".repeat(Math.max(0, 5 - rating))}`; }
 function dedupeReviews(items: VenueReview[]) { return [...new Map(items.map((item) => [item.reviewId, item])).values()]; }
+function isDefinitiveRejection(status: number) { return status >= 400 && status < 500; }
 function createIdempotencyKey(): string {
   if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {

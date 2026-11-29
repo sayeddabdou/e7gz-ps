@@ -51,11 +51,12 @@ export function AccountDeletionScreen({ api, onBack, idempotencyKeyFactory = cre
     attemptKey.current = key;
     try {
       const result = await api.POST("/api/v1/customer/account/deletion-request", { params: { header: { "Idempotency-Key": key } } });
-      attemptKey.current = undefined;
       if (!result.data) {
+        if (result.response.status >= 400 && result.response.status < 500) attemptKey.current = undefined;
         setError(errorMessage(errorCodeOf(result.error)));
         return;
       }
+      attemptKey.current = undefined;
       setDetails(result.data.data);
       setConfirming(false);
     } catch {

@@ -87,7 +87,7 @@ export function VenueDetails({
   }
 
   if (reviewsOpen) {
-    return <VenueReviewsScreen api={api} venueId={venueId} venueName={details.name} onBack={() => setReviewsOpen(false)} />;
+    return <VenueReviewsScreen api={api} venueId={venueId} venueName={details.name} onBack={() => setReviewsOpen(false)} onOpenProfile={onOpenProfile} />;
   }
 
   const nearest = formatInstant(details.nearestAvailableAt);

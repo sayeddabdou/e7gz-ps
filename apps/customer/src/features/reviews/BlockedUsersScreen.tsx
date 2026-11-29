@@ -67,11 +67,12 @@ export function BlockedUsersScreen({ api, onBack, idempotencyKeyFactory = create
       const result = await api.POST("/api/v1/customer/blocked-users/{blockId}/unblock", {
         params: { path: { blockId: confirming.blockId }, header: { "Idempotency-Key": current.key } },
       });
-      attempt.current = undefined;
       if (!result.response.ok) {
+        if (result.response.status >= 400 && result.response.status < 500) attempt.current = undefined;
         setError(errorMessage(errorCodeOf(result.error)));
         return;
       }
+      attempt.current = undefined;
       setItems((existing) => existing.filter((item) => item.blockId !== confirming.blockId));
       setConfirming(undefined);
       setSuccess(t.blockedUsers.success);

@@ -33,17 +33,25 @@ function reviewClient({
   onWrite,
   failReportOnce = false,
   reportError,
+  phoneVerified = true,
+  failCreateOnceWith500 = false,
 }: {
   myReview?: typeof mine | null;
   pages?: Array<Array<typeof publicReview>>;
   onWrite?: (request: Request, body?: unknown) => void;
   failReportOnce?: boolean;
   reportError?: string;
+  phoneVerified?: boolean;
+  failCreateOnceWith500?: boolean;
 } = {}) {
   let listCalls = 0;
   let reportCalls = 0;
+  let createCalls = 0;
   return createCustomerApiClient(config, async (request: Request) => {
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname.endsWith("/profile")) {
+      return ok({ phoneVerified });
+    }
     if (request.method === "GET" && url.pathname.endsWith("/review")) {
       return myReview ? ok(myReview) : failure("NOT_FOUND", 404);
     }
@@ -64,7 +72,11 @@ function reviewClient({
     }
     if (url.pathname.endsWith("/block-author")) return ok({ blockId: "44444444-4444-4444-8444-444444444444", username: publicReview.username, blockedAt: meta.serverTime });
     if (request.method === "DELETE") return new Response(null, { status: 204 });
-    if (request.method === "POST" && url.pathname.endsWith("/review")) return ok({ ...mine, ...(body as object) }, 201);
+    if (request.method === "POST" && url.pathname.endsWith("/review")) {
+      createCalls += 1;
+      if (failCreateOnceWith500 && createCalls === 1) return failure("UNEXPECTED", 500);
+      return ok({ ...mine, ...(body as object) }, 201);
+    }
     if (request.method === "PATCH") return ok({ ...mine, ...(body as object), updatedAt: meta.serverTime });
     return failure("NOT_FOUND", 404);
   });
@@ -95,6 +107,35 @@ describe("VenueReviewsScreen", () => {
     expect(writes[0]?.body).toEqual({ rating: 4, comment: "Clean rooms" });
     expect(writes[0]?.request.headers.get("Idempotency-Key")).toBe("55555555-5555-4555-8555-555555555555");
     expect(await screen.findByText("Your review was submitted.")).toBeTruthy();
+  });
+
+  it("requires an explicit rating and a trimmed nonblank comment", async () => {
+    const writes: unknown[] = [];
+    render(<VenueReviewsScreen api={reviewClient({ myReview: null, pages: [[]], onWrite: (_request, body) => writes.push(body) })} venueId={mine.venueId} venueName="Abdallah Gaming Lounge" onBack={jest.fn()} />);
+
+    fireEvent.press(await screen.findByRole("button", { name: "Submit review" }));
+    expect(screen.getByText("Choose a rating before submitting your review.")).toBeTruthy();
+    expect(writes).toHaveLength(0);
+
+    fireEvent.press(screen.getByRole("button", { name: "4 stars" }));
+    fireEvent.changeText(screen.getByLabelText("Comment"), "   ");
+    fireEvent.press(screen.getByRole("button", { name: "Submit review" }));
+    expect(screen.getByText("Write a short comment before submitting your review.")).toBeTruthy();
+    expect(writes).toHaveLength(0);
+
+    fireEvent.changeText(screen.getByLabelText("Comment"), "  Clean rooms  ");
+    fireEvent.press(screen.getByRole("button", { name: "Submit review" }));
+    await waitFor(() => expect(writes).toContainEqual({ rating: 4, comment: "Clean rooms" }));
+  });
+
+  it("shows phone verification guidance instead of the write form for an unverified customer", async () => {
+    const onOpenProfile = jest.fn();
+    render(<VenueReviewsScreen api={reviewClient({ myReview: null, pages: [[]], phoneVerified: false })} venueId={mine.venueId} venueName="Abdallah Gaming Lounge" onBack={jest.fn()} onOpenProfile={onOpenProfile} />);
+
+    expect(await screen.findByText("Verify your phone before writing a review.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Submit review" })).toBeNull();
+    fireEvent.press(screen.getByRole("button", { name: "Go to Profile" }));
+    expect(onOpenProfile).toHaveBeenCalledTimes(1);
   });
 
   it("edits and confirms deletion of the current review", async () => {
@@ -144,6 +185,18 @@ describe("VenueReviewsScreen", () => {
     expect(screen.getByLabelText("Details (optional)").props.value).toBe("");
   });
 
+  it("keeps an edit draft when blocking another reviewer refreshes the list", async () => {
+    render(<VenueReviewsScreen api={reviewClient({ pages: [[publicReview], []] })} venueId={mine.venueId} venueName="Abdallah Gaming Lounge" onBack={jest.fn()} />);
+
+    fireEvent.press(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.changeText(screen.getByLabelText("Comment"), "Unsaved edit draft");
+    fireEvent.press(screen.getByRole("button", { name: "Block this user" }));
+    fireEvent.press(screen.getByRole("button", { name: "Yes, block this user" }));
+
+    expect(await screen.findByText("User blocked. Their reviews are now hidden from you.")).toBeTruthy();
+    expect(screen.getByLabelText("Comment").props.value).toBe("Unsaved edit draft");
+  });
+
   it("confirms a block and refreshes the list so the blocked author's review disappears", async () => {
     render(<VenueReviewsScreen api={reviewClient({ pages: [[publicReview], []] })} venueId={mine.venueId} venueName="Abdallah Gaming Lounge" onBack={jest.fn()} />);
 
@@ -176,6 +229,20 @@ describe("VenueReviewsScreen", () => {
 
     expect(await screen.findByText("Report submitted. The review stays visible while Platform Admin reviews it.")).toBeTruthy();
     expect(keys).toEqual(["77777777-7777-4777-8777-777777777777", "77777777-7777-4777-8777-777777777777"]);
+  });
+
+  it("reuses the create key after an unexpected server response", async () => {
+    const keys: Array<string | null> = [];
+    render(<VenueReviewsScreen api={reviewClient({ myReview: null, pages: [[]], failCreateOnceWith500: true, onWrite: (request) => keys.push(request.headers.get("Idempotency-Key")) })} venueId={mine.venueId} venueName="Abdallah Gaming Lounge" onBack={jest.fn()} idempotencyKeyFactory={() => "88888888-8888-4888-8888-888888888888"} />);
+
+    fireEvent.press(await screen.findByRole("button", { name: "4 stars" }));
+    fireEvent.changeText(screen.getByLabelText("Comment"), "Clean rooms");
+    fireEvent.press(screen.getByRole("button", { name: "Submit review" }));
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Submit review" }));
+
+    expect(await screen.findByText("Your review was submitted.")).toBeTruthy();
+    expect(keys).toEqual(["88888888-8888-4888-8888-888888888888", "88888888-8888-4888-8888-888888888888"]);
   });
 
   it("closes the report form when that review already has an open report", async () => {

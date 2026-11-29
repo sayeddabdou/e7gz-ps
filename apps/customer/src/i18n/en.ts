@@ -633,6 +633,7 @@ export const en = {
     blockConfirm: (username: string) => `You will no longer see reviews by ${username}. They will not be notified.`,
     blockSubmit: "Yes, block this user",
     blocked: "User blocked. Their reviews are now hidden from you.",
+    goToProfile: "Go to Profile",
     retry: "Try again",
     statuses: {
       PENDING_MODERATION: "Pending review",
@@ -651,6 +652,8 @@ export const en = {
       reviewAlreadyExists: "You already have a review for this venue.",
       reviewCooldownActive: "You cannot review this venue yet after a previous review was removed.",
       accountDeleted: "This account is no longer available.",
+      ratingRequired: "Choose a rating before submitting your review.",
+      commentRequired: "Write a short comment before submitting your review.",
       reasonRequired: "Enter a reason before submitting the report.",
       unexpected: "Something went wrong. Try again.",
     },
