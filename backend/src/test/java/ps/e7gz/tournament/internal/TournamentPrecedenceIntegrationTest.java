@@ -14,6 +14,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +63,8 @@ import ps.e7gz.trust.api.VerifiedPlayerTournamentCascade;
  *
  * <p>Revocation, suspension and restoration go through the Platform Admin's real HTTP routes; the Creator's VERIFIED
  * status is planted as one historical transition (the qualification that earned it is E7-72's and not this test's).
- * Account deletion runs {@code iam.anonymise_user} in an Admin command, as Sprint 7's deletion will.
+ * Account deletion goes through the Platform Admin's real anonymise route (E7-103), which runs
+ * {@code iam.anonymise_user} and the Tournament side in one Admin command.
  */
 @AutoConfigureMockMvc
 class TournamentPrecedenceIntegrationTest extends IntegrationTest {
@@ -361,6 +367,47 @@ class TournamentPrecedenceIntegrationTest extends IntegrationTest {
         assertThat(participantAudits(tournament.id(), player)).isEqualTo(audits);
     }
 
+    /**
+     * E7-103 reviewer check: a Ban activation racing the deletion ends ACCOUNT_DELETED, never BAN. Both commands lock
+     * the User ({@code begin_command}), so one waits for the other; in either order the row ends
+     * INELIGIBLE/ACCOUNT_DELETED and the Ban's reserved slot is not kept.
+     */
+    @Test
+    void aBanRacingTheDeletionEndsAccountDeletedNeverBan() throws Exception {
+        World world = World.create();
+        CreatedTournament tournament = venueHosted(world, 8);
+        List<UUID> players = joinN(tournament.id(), 3);
+        for (UUID player : players) {
+            BanFixtures.ban(player, "ACTIVE", TrustStates.dbNow().minus(Duration.ofMinutes(5)), Duration.ofDays(2));
+            CountDownLatch go = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                Future<?> ban = pool.submit(() -> {
+                    go.await();
+                    try (CorrelationId.Scope scope = CorrelationId.open(CorrelationId.generate())) {
+                        reconcileBans(player);
+                    }
+                    return null;
+                });
+                Future<?> deletion = pool.submit(() -> {
+                    go.await();
+                    delete(player);
+                    return null;
+                });
+                go.countDown();
+                deletion.get(60, TimeUnit.SECONDS);
+                ban.get(60, TimeUnit.SECONDS);
+            } finally {
+                pool.shutdownNow();
+            }
+            reconcileBans(player);
+
+            assertThat(participant(tournament.id(), player)).isEqualTo("INELIGIBLE:ACCOUNT_DELETED");
+        }
+        assertThat(counts(tournament.id())).as("active, occupied: no slot reserved for a deleted account")
+                .containsExactly(0, 0);
+    }
+
     // ------------------------------------------------------------------------------------------------ roadmap exit
 
     /**
@@ -416,15 +463,16 @@ class TournamentPrecedenceIntegrationTest extends IntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Fraud review\"}"));
     }
 
-    /** The anonymisation and its Tournament side, in one Admin command naming the User (Sprint 7's deletion). */
+    /** The anonymisation and its Tournament side: the Platform Admin's real route (E7-103, O19). */
     private void delete(UUID userId) {
-        runner.run(TestCommands.under(CommandScope.admin(admin, CorrelationId.require(),
-                LockSet.builder().users(userId).build()), c -> {
-                    c.jdbc().sql("SELECT iam.anonymise_user(:u, 'Deletion request')").param("u", userId)
-                            .query(UUID.class).single();
-                    deletions.accountDeleted(c, userId);
-                    return null;
-                }));
+        try {
+            mvc.perform(post("/api/v1/admin/users/" + userId + "/anonymise")
+                            .header("Authorization", "Bearer " + accessTokens.issue(AuthSubjectType.ADMIN, admin))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Deletion request\"}"))
+                    .andExpect(status().isOk());
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void reconcileBans(UUID userId) {

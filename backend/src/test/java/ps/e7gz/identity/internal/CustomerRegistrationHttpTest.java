@@ -23,11 +23,13 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import ps.e7gz.common.correlation.CorrelationId;
 import ps.e7gz.identity.internal.sms.SmsDeliveryException;
 import ps.e7gz.identity.internal.sms.SmsSender;
 import ps.e7gz.messaging.api.OutboxEvent;
 import ps.e7gz.messaging.internal.OutboxDrain;
 import ps.e7gz.support.IntegrationTest;
+import ps.e7gz.support.fixtures.Fixtures;
 
 /**
  * E7-13 - registration, phone OTP and verification over HTTP (with the real security chain) against the migrated
@@ -50,6 +52,9 @@ class CustomerRegistrationHttpTest extends IntegrationTest {
 
     @Autowired
     OtpPayloadCipher otpCipher;
+
+    @Autowired
+    AccountDeletions deletions;
 
     final CapturingSmsSender sms = new CapturingSmsSender();
 
@@ -284,6 +289,32 @@ class CustomerRegistrationHttpTest extends IntegrationTest {
         sender.handle(otpEvent(replaced, "222222"));
 
         assertThat(sms.lastCode).doesNotContainKeys(phone, otherPhone);
+    }
+
+    /**
+     * PCR-015 items 4-5 (PO decisions 16 Nov 2026): after a deletion the same phone registers again as a new account
+     * that starts at zero; nothing of the old phone is kept to stop it.
+     */
+    @Test
+    void afterADeletionTheSamePhoneRegistersAgainAsANewAccountAtZero() throws Exception {
+        String localPhone = randomLocalPhone();
+        UUID old = Fixtures.aUser().verified().phone(localPhone).create().id();
+        UUID admin = Fixtures.anAdmin().create().id();
+        try (CorrelationId.Scope scope = CorrelationId.open(CorrelationId.generate())) {
+            deletions.anonymise(admin, old, "Customer asked in the app");
+        }
+
+        verifiedAs(randomUsername(), localPhone);
+
+        UUID renewed = db.sql("SELECT id FROM iam.user_account WHERE phone_e164 = :p AND anonymised_at IS NULL")
+                .param("p", e164(localPhone)).query(UUID.class).single();
+        assertThat(renewed).isNotEqualTo(old);
+        assertThat(db.sql("SELECT balance FROM loyalty.points_account WHERE user_id = :u").param("u", renewed)
+                .query(Integer.class).single()).isZero();
+        assertThat(db.sql("SELECT balance FROM loyalty.wallet_account WHERE user_id = :u").param("u", renewed)
+                .query(java.math.BigDecimal.class).single()).isEqualByComparingTo("0.00");
+        assertThat(db.sql("SELECT phone_e164 FROM iam.user_account WHERE id = :u").param("u", old)
+                .query(String.class).single()).isEqualTo("anonymised:" + old);
     }
 
     // ------------------------------------------------------------------------------------------------ verification

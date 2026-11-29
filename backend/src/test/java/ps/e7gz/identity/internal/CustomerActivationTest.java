@@ -29,8 +29,10 @@ import ps.e7gz.common.command.CommandRunner;
 import ps.e7gz.common.command.CommandScope;
 import ps.e7gz.common.command.EligibilityCategory;
 import ps.e7gz.common.command.LockSet;
+import ps.e7gz.common.correlation.CorrelationId;
 import ps.e7gz.identity.api.CustomerActivation;
 import ps.e7gz.support.IntegrationTest;
+import ps.e7gz.support.fixtures.Fixtures;
 
 /**
  * E7-13 done-when: an unverified user cannot reach booking (403 {@code PHONE_VERIFICATION_REQUIRED}, FR-ACC-03).
@@ -46,6 +48,9 @@ class CustomerActivationTest extends IntegrationTest {
 
     @Autowired
     DataSource appDataSource;
+
+    @Autowired
+    AccountDeletions deletions;
 
     @TestConfiguration(proxyBeanMethods = false)
     @RestController
@@ -129,8 +134,24 @@ class CustomerActivationTest extends IntegrationTest {
     }
 
     /**
+     * E7-13 carry-forward, closed by E7-103: the ACCOUNT_DELETED branch on an account anonymised through the real O19
+     * command ({@code iam.anonymise_user}), not a fixture row.
+     */
+    @Test
+    void anAccountDeletedThroughTheRealAnonymisationIsRefusedWithAccountDeleted() throws Exception {
+        UUID user = insertUser(true);
+        try (CorrelationId.Scope scope = CorrelationId.open(CorrelationId.generate())) {
+            deletions.anonymise(Fixtures.anAdmin().create().id(), user, "Customer asked in the app");
+        }
+
+        mvc.perform(post("/test/e7-13/customers/{id}/bookings", user))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCOUNT_DELETED"));
+    }
+
+    /**
      * A fixture of an account in its anonymised end state (FR-ACC-10, {@code ck_user_anonymised_pii}), inserted
-     * directly: the audited O19 anonymisation flow is E7-103's. Only UPDATEs are guarded, so an INSERT can start here.
+     * directly: the real O19 flow is tested above (E7-103). Only UPDATEs are guarded, so an INSERT can start here.
      */
     private UUID insertDeletedUser() {
         UUID id = UUID.randomUUID();
