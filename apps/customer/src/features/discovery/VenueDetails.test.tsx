@@ -118,4 +118,20 @@ describe("VenueDetails", () => {
     expect(screen.queryByRole("header", { name: "Room 1" })).toBeNull();
     expect(requests).toHaveLength(1);
   });
+
+  it("opens the venue reviews screen from the review summary", async () => {
+    const api = createCustomerApiClient(config, async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/reviews")) return json({ items: [], nextCursor: null });
+      if (path.endsWith("/review")) return json({ error: { code: "NOT_FOUND" }, meta }, 404);
+      return json(details);
+    });
+    render(<VenueDetails api={api} venueId="v-1" activity="PLAYSTATION" onBack={() => {}} />);
+
+    fireEvent.press(await screen.findByRole("button", { name: "Customer reviews" }));
+
+    expect(await screen.findByRole("header", { name: "Customer reviews" })).toBeTruthy();
+    expect(screen.getByText("Game Zone")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Submit review" })).toBeTruthy();
+  });
 });

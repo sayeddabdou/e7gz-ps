@@ -29,6 +29,18 @@ function profileApi(overrides: Partial<CustomerProfileApi> = {}): CustomerProfil
 }
 
 describe("customer profile", () => {
+  it("opens blocked users and account deletion from Profile", async () => {
+    const onOpenBlockedUsers = jest.fn();
+    const onOpenAccountDeletion = jest.fn();
+    render(<ProfileScreen api={profileApi()} onLogout={jest.fn()} onOpenBlockedUsers={onOpenBlockedUsers} onOpenAccountDeletion={onOpenAccountDeletion} />);
+
+    fireEvent.press(await screen.findByRole("button", { name: "Blocked users" }, { timeout: 10_000 }));
+    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+
+    expect(onOpenBlockedUsers).toHaveBeenCalledTimes(1);
+    expect(onOpenAccountDeletion).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
   it("opens the Terms and Privacy Policy URLs returned by the legal endpoint", async () => {
     const openUrl = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     const legalApi = {
