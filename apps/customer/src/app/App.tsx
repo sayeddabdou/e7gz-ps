@@ -15,7 +15,8 @@ import type { CustomerAuthApi } from "../features/auth/api";
 import { MyBookingsScreen } from "../features/my-bookings";
 import { TournamentsScreen } from "../features/tournaments";
 import { AccountStandingScreen, PointsScreen, ReferralsScreen, WalletScreen } from "../features/rewards";
-import { createCustomerProfileApi, PasswordResetFlow, ProfileScreen, type CustomerProfileApi } from "../features/profile";
+import { AccountDeletionScreen, createCustomerProfileApi, PasswordResetFlow, ProfileScreen, type CustomerProfileApi } from "../features/profile";
+import { BlockedUsersScreen } from "../features/reviews";
 import {
   createExpoPushAdapter,
   createPushRegistration,
@@ -124,7 +125,7 @@ function TournamentsTabScreen({ api }: { api: ApiClient }) {
   );
 }
 
-type ProfilePage = "profile" | "standing" | "points" | "wallet" | "referrals";
+type ProfilePage = "profile" | "standing" | "points" | "wallet" | "referrals" | "blockedUsers" | "accountDeletion";
 
 function ProfileTabScreen({
   api,
@@ -146,6 +147,8 @@ function ProfileTabScreen({
   if (page === "points") return <PointsScreen api={api} onBack={() => setPage("profile")} onOpenBooking={onOpenBooking} />;
   if (page === "wallet") return <WalletScreen api={api} onBack={() => setPage("profile")} onOpenBooking={onOpenBooking} />;
   if (page === "referrals") return <ReferralsScreen api={api} onBack={() => setPage("profile")} />;
+  if (page === "blockedUsers") return <BlockedUsersScreen api={api} onBack={() => setPage("profile")} />;
+  if (page === "accountDeletion") return <AccountDeletionScreen api={api} onBack={() => setPage("profile")} />;
   return (
     <ProfileScreen
       api={profileApi}
@@ -156,6 +159,8 @@ function ProfileTabScreen({
       onOpenPoints={() => setPage("points")}
       onOpenWallet={() => setPage("wallet")}
       onOpenReferrals={() => setPage("referrals")}
+      onOpenBlockedUsers={() => setPage("blockedUsers")}
+      onOpenAccountDeletion={() => setPage("accountDeletion")}
     />
   );
 }

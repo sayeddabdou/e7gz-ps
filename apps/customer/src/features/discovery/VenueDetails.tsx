@@ -5,6 +5,7 @@ import { nativeLogicalSpacing, nativeTokens } from "@e7gz/tokens/native";
 import { errorCodeOf, type ApiClient } from "../../api";
 import { en as t } from "../../i18n/en";
 import { BookingFlow } from "../booking";
+import { VenueReviewsScreen } from "../reviews";
 import { discoveryErrorMessage } from "./errorMessages";
 import { formatDistance, formatInstant, formatInstantTime, formatLocalTime, formatMoney } from "./format";
 import type { Coordinates } from "./location";
@@ -39,6 +40,7 @@ export function VenueDetails({
   const [bookingResourceId, setBookingResourceId] = useState<string>();
   const [serverTime, setServerTime] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
@@ -82,6 +84,10 @@ export function VenueDetails({
 
   if (bookingOpen && serverTime) {
     return <BookingFlow api={api} initialActivity={activity} initialDetails={details} initialResourceId={bookingResourceId} initialServerTime={serverTime} onBack={() => setBookingOpen(false)} onOpenMyBookings={onOpenMyBookings} onOpenProfile={onOpenProfile} />;
+  }
+
+  if (reviewsOpen) {
+    return <VenueReviewsScreen api={api} venueId={venueId} venueName={details.name} onBack={() => setReviewsOpen(false)} onOpenProfile={onOpenProfile} />;
   }
 
   const nearest = formatInstant(details.nearestAvailableAt);
@@ -141,13 +147,13 @@ export function VenueDetails({
         </View>
       )) : <Text style={styles.muted}>{t.discovery.noResources}</Text>}
 
-      <View style={styles.reviewsCard}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t.discovery.customerReviews} onPress={() => setReviewsOpen(true)} style={styles.reviewsCard}>
         <View style={styles.reviewIcon}><Text style={styles.reviewIconText}>★</Text></View>
         <View style={styles.reviewCopy}>
           <Text style={styles.cardTitle}>{t.discovery.customerReviews}</Text>
           <Text style={styles.muted}>{details.averageRating === null ? t.discovery.noRating : `${details.averageRating} ★ · ${t.discovery.reviews(details.reviewCount)}`}</Text>
         </View>
-      </View>
+      </Pressable>
 
       {details.activities.some((value) => value !== activity) ? (
         <>

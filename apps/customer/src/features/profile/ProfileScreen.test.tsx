@@ -29,6 +29,18 @@ function profileApi(overrides: Partial<CustomerProfileApi> = {}): CustomerProfil
 }
 
 describe("customer profile", () => {
+  it("opens blocked users and account deletion from Profile", async () => {
+    const onOpenBlockedUsers = jest.fn();
+    const onOpenAccountDeletion = jest.fn();
+    render(<ProfileScreen api={profileApi()} onLogout={jest.fn()} onOpenBlockedUsers={onOpenBlockedUsers} onOpenAccountDeletion={onOpenAccountDeletion} />);
+
+    fireEvent.press(await screen.findByRole("button", { name: "Blocked users" }, { timeout: 10_000 }));
+    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+
+    expect(onOpenBlockedUsers).toHaveBeenCalledTimes(1);
+    expect(onOpenAccountDeletion).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
   it("opens the Terms and Privacy Policy URLs returned by the legal endpoint", async () => {
     const openUrl = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     const legalApi = {
@@ -226,10 +238,13 @@ describe("customer profile", () => {
 
   it("maps a forbidden profile load without exposing backend text", async () => {
     const api = profileApi({ getProfile: jest.fn().mockResolvedValue({ ok: false, code: "FORBIDDEN" }) });
-    render(<ProfileScreen api={api} onLogout={jest.fn()} />);
+    const onOpenAccountDeletion = jest.fn();
+    render(<ProfileScreen api={api} onLogout={jest.fn()} onOpenAccountDeletion={onOpenAccountDeletion} />);
 
     expect(await screen.findByText("This account cannot perform that action.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    expect(onOpenAccountDeletion).toHaveBeenCalledTimes(1);
   });
 
   it("logs out after a successful password reset", async () => {
