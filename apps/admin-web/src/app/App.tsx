@@ -12,6 +12,7 @@ import { OwnerReviewsScreen } from "../features/owner-review";
 import { PointsScreen } from "../features/points";
 import { ReferralsScreen } from "../features/referrals";
 import { AttendanceCorrectionScreen } from "../features/trust";
+import { TournamentAbuseAlertsScreen, TournamentDetailScreen, TournamentsScreen } from "../features/tournaments";
 import { UserDetailScreen, UsersScreen } from "../features/users";
 import { VerifiedPlayersScreen } from "../features/verified-players";
 import { VenueAccountsScreen } from "../features/venue-accounts";
@@ -109,6 +110,7 @@ function ProtectedShell({
               if (module.path === "/users") content = <UsersScreen api={api} />;
               if (module.path === "/verified-players") content = <VerifiedPlayersScreen api={api} />;
               if (module.path === "/no-shows") content = <AttendanceCorrectionScreen api={api} />;
+              if (module.path === "/tournaments") content = <TournamentsScreen api={api} />;
               if (module.path === "/points") content = <PointsScreen api={api} />;
               if (module.path === "/referrals") content = <ReferralsScreen api={api} />;
               if (module.path === "/fees") content = <FeesScreen api={api} />;
@@ -120,6 +122,8 @@ function ProtectedShell({
             <Route path="/users/:userId" element={<UserDetailScreen api={api} />} />
             <Route path="/owner-reviews" element={<OwnerReviewsScreen api={api} />} />
             <Route path="/emergencies" element={<EmergenciesScreen api={api} />} />
+            <Route path="/tournaments/abuse-alerts" element={<TournamentAbuseAlertsScreen api={api} />} />
+            <Route path="/tournaments/:tournamentId" element={<TournamentDetailScreen api={api} />} />
             <Route path="*" element={<Navigate replace to="/" />} />
           </Routes>
         </section>

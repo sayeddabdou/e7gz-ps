@@ -423,6 +423,29 @@ tbody tr:last-child td {
   padding: var(--e7gz-space-xl) var(--e7gz-space-5xl);
 }
 
+.detail-facts {
+  display: grid;
+  gap: var(--e7gz-space-3xl);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin: var(--e7gz-space-2xl) 0 0;
+}
+
+.detail-facts div {
+  border-block-start: var(--e7gz-space-hairline) solid var(--e7gz-color-border-subtle);
+  padding-block-start: var(--e7gz-space-lg);
+}
+
+.detail-facts dt {
+  color: var(--e7gz-color-text-subtle);
+  font-size: var(--e7gz-font-size-caption);
+  font-weight: var(--e7gz-font-weight-bold);
+  text-transform: uppercase;
+}
+
+.detail-facts dd {
+  margin: var(--e7gz-space-xs) 0 0;
+}
+
 .status-pill {
   background: var(--e7gz-color-surface-canvas);
   border-radius: var(--e7gz-radius-round);
@@ -738,6 +761,18 @@ legend {
   margin-block-end: var(--e7gz-space-3xl);
 }
 
+.action-dialog-backdrop {
+  align-items: center;
+  background: color-mix(in srgb, var(--e7gz-color-text-admin) 45%, transparent);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  overflow-y: auto;
+  padding: var(--e7gz-space-3xl);
+  position: fixed;
+  z-index: 1000;
+}
+
 .action-dialog {
   background: var(--e7gz-color-surface-raised);
   border: var(--e7gz-space-hairline) solid var(--e7gz-color-border-admin);
@@ -747,6 +782,12 @@ legend {
   gap: var(--e7gz-space-xl);
   margin-block-start: var(--e7gz-space-3xl);
   padding: var(--e7gz-space-5xl);
+}
+
+.action-dialog-backdrop .action-dialog {
+  margin: auto;
+  max-width: 40rem;
+  width: 100%;
 }
 
 .action-dialog h3,
