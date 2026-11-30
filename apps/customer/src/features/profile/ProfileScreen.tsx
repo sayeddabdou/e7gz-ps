@@ -29,6 +29,8 @@ export function ProfileScreen({
   onOpenPoints,
   onOpenWallet,
   onOpenReferrals,
+  onOpenBlockedUsers,
+  onOpenAccountDeletion,
 }: {
   api: CustomerProfileApi;
   legalApi?: Pick<CustomerAuthApi, "getLegalTexts">;
@@ -38,6 +40,8 @@ export function ProfileScreen({
   onOpenPoints?(): void;
   onOpenWallet?(): void;
   onOpenReferrals?(): void;
+  onOpenBlockedUsers?(): void;
+  onOpenAccountDeletion?(): void;
 }) {
   const [profile, setProfile] = useState<CustomerProfile>();
   const [legal, setLegal] = useState<CustomerLegalTexts>();
@@ -184,6 +188,7 @@ export function ProfileScreen({
         <Text accessibilityRole="header" style={styles.title}>{t.profile.title}</Text>
         {error ? <Notice kind="error">{error}</Notice> : null}
         <PrimaryButton label={t.profile.retry} onPress={reload} />
+        {onOpenAccountDeletion ? <SecondaryButton label={t.profile.deleteAccount} onPress={onOpenAccountDeletion} /> : null}
         <LogoutButton onLogout={onLogout} />
       </View>
     );
@@ -253,6 +258,7 @@ export function ProfileScreen({
         {onOpenPoints ? <ActionRow label={t.profile.points} onPress={onOpenPoints} /> : null}
         {onOpenWallet ? <ActionRow label={t.profile.wallet} onPress={onOpenWallet} /> : null}
         {onOpenReferrals ? <ActionRow label={t.profile.referrals} onPress={onOpenReferrals} /> : null}
+        {onOpenBlockedUsers ? <ActionRow label={t.profile.blockedUsers} onPress={onOpenBlockedUsers} /> : null}
         <ActionRow
           label={t.profile.changeUsername}
           value={profile.username}
@@ -263,6 +269,7 @@ export function ProfileScreen({
         {profile.phoneVerified ? <ActionRow label={t.profile.resetPassword} onPress={() => show("password")} /> : null}
         {legal ? <ActionRow label={t.profile.terms} onPress={() => void openLegalUrl(legal.termsUrl)} /> : null}
         {legal ? <ActionRow label={t.profile.privacy} onPress={() => void openLegalUrl(legal.privacyUrl)} /> : null}
+        {onOpenAccountDeletion ? <ActionRow label={t.profile.deleteAccount} onPress={onOpenAccountDeletion} /> : null}
         <LogoutButton onLogout={onLogout} />
       </View>
     </ScrollView>
