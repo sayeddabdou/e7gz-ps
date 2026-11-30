@@ -19,6 +19,10 @@ import { Onboarding } from "../features/venues/Onboarding";
 import { VenueDetail } from "../features/venues/VenueDetail";
 import { VenueList } from "../features/venues/VenueList";
 import { messages as t } from "../i18n/messages";
+import { ReviewsScreen, ReviewDetailScreen } from "../features/reviews/ReviewsScreen";
+import { ReviewReportsScreen } from "../features/reviews/ReviewReportsScreen";
+import { AccountDeletionRequestsScreen } from "../features/account-deletion/AccountDeletionRequestsScreen";
+import { ReportsScreen } from "../features/reports/ReportsScreen";
 
 const modules = [
   { path: "/", label: "dashboard", icon: "▦" },
@@ -86,6 +90,7 @@ function ProtectedShell({
             </NavLink>
           ))}
         </nav>
+        <nav aria-label="Audit reporting" className="admin-navigation"><NavLink className={({ isActive }) => `admin-navigation-link${isActive ? " is-active" : ""}`} data-icon="▤" to="/reports">{t.modules.auditReports}</NavLink></nav>
       </aside>
       <div className="admin-workspace">
         <header className="admin-topbar">
@@ -107,6 +112,7 @@ function ProtectedShell({
               if (module.path === "/venue-accounts") content = <VenueAccountsScreen api={api} />;
               if (module.path === "/activities") content = <ActivityList api={api} />;
               if (module.path === "/users") content = <UsersScreen api={api} />;
+              if (module.path === "/reviews") content = <ReviewsScreen api={api} />;
               if (module.path === "/verified-players") content = <VerifiedPlayersScreen api={api} />;
               if (module.path === "/no-shows") content = <AttendanceCorrectionScreen api={api} />;
               if (module.path === "/points") content = <PointsScreen api={api} />;
@@ -118,6 +124,10 @@ function ProtectedShell({
             })}
             <Route path="/venues/:venueId" element={<VenueDetail api={api} />} />
             <Route path="/users/:userId" element={<UserDetailScreen api={api} />} />
+            <Route path="/reviews/:reviewId" element={<ReviewDetailScreen api={api} />} />
+            <Route path="/review-reports" element={<ReviewReportsScreen api={api} />} />
+            <Route path="/account-deletion-requests" element={<AccountDeletionRequestsScreen api={api} />} />
+            <Route path="/reports" element={<ReportsScreen api={api} />} />
             <Route path="/owner-reviews" element={<OwnerReviewsScreen api={api} />} />
             <Route path="/emergencies" element={<EmergenciesScreen api={api} />} />
             <Route path="*" element={<Navigate replace to="/" />} />
