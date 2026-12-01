@@ -36,7 +36,7 @@ export function UsersScreen({ api }: { api: ApiClient }) {
     } finally { setLoadingMore(false); }
   };
   return <section className="admin-page" aria-labelledby="users-title">
-    <header className="page-heading"><span className="page-eyebrow">Accounts and trust</span><h2 id="users-title">Users</h2></header>
+    <header className="page-heading"><span className="page-eyebrow">Accounts and trust</span><h2 id="users-title">Users</h2><Link className="button button--secondary" to="/account-deletion-requests">Account deletion requests</Link></header>
     <form className="filter-bar" onSubmit={(event) => { event.preventDefault(); setState({ status: "loading" }); setQuery(draft.trim()); }}><label>Search users<input value={draft} onChange={(event) => setDraft(event.target.value)} /></label><button className="button button--primary">Search</button></form>
     {state.status === "loading" && <p className="state-card" role="status">{t.loading}</p>}
     {state.status === "error" && <div className="state-card state-card--error" role="alert"><p>{state.message}</p><button className="button button--primary" onClick={retry}>Retry</button></div>}

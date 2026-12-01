@@ -761,6 +761,32 @@ legend {
   margin-block-end: var(--e7gz-space-3xl);
 }
 
+.reviews-reported-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e7gz-space-md);
+  min-block-size: var(--e7gz-space-10xl);
+  margin-block-end: var(--e7gz-space-3xl);
+  color: var(--e7gz-color-text-admin);
+  cursor: pointer;
+}
+
+.reviews-reported-filter input[type="checkbox"] {
+  flex: none;
+  inline-size: var(--e7gz-space-4xl);
+  block-size: var(--e7gz-space-4xl);
+  width: var(--e7gz-space-4xl);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--e7gz-color-brand-primary);
+}
+
+.reviews-reported-filter input[type="checkbox"]:focus-visible {
+  outline: var(--e7gz-space-xxs) solid var(--e7gz-color-brand-primary);
+  outline-offset: var(--e7gz-space-xs);
+}
+
 .action-dialog-backdrop {
   align-items: center;
   background: color-mix(in srgb, var(--e7gz-color-text-admin) 45%, transparent);

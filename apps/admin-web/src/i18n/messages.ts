@@ -32,6 +32,7 @@ export const messages = {
     users: "Users",
     verifiedPlayers: "Verified Players",
     reviewsModeration: "Reviews Moderation",
+    auditReports: "Audit reports",
     globalBookings: "Global Bookings",
     noShowRecords: "No-show Records",
     tournaments: "Tournaments",
@@ -246,6 +247,7 @@ export const messages = {
       reason: "Enter a reason (1–500 characters).",
     },
     codes: {
+      REVIEW_REMOVED_NOT_RESTORABLE: "A removed review cannot be changed.",
       AREA_HAS_ACTIVE_VENUES: "This area still has active or suspended venues.",
       AREA_INACTIVE: "Choose an active area.",
       AREA_NAME_TAKEN: "An area with this name already exists.",
