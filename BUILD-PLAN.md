@@ -182,7 +182,7 @@ Reviews and reporting, account deletion, admin modules, reports, observability, 
 | S6-C1 | E7-95 | Clients | Customer app: tournaments | App: browse, create, join and leave tournaments. | S6-P0 |
 | S6-C2 | E7-96 | Clients | Dashboard: tournaments | Dashboard: tournament requests with sound, approve/reject, manage. | S6-P0 |
 | S6-C3 | E7-97 | Clients | Admin: tournaments | Admin: tournaments list and cancel. | S6-P0 |
-| S7-P0 | E7-98 | Platform | Sprint 7 API contract | Write down the Sprint 7 routes already built, and add stubs for the admin modules that still have none. | S6-P0 |
+| S7-P0 | E7-98 | Platform | Sprint 7 API contract | Write down the Sprint 7 routes already built, and add stubs for the admin modules that still have none (no Settings route: PO decision 2 Dec 2026). | S6-P0 |
 | S7-P1 | E7-99 | Platform | Remaining admin modules | Finish any admin module still missing (20 in total). | S7-P0 |
 | S7-P2 | E7-100 | Platform | Observability, alerts and abuse signals | Monitoring, alert rules and abuse signals. | S3-P2 |
 | S7-P3 | E7-101 | Platform | Deployment, backup and restore drill | Put it online (staging and production), backups and a restore test. | S0-P3, S7-P4 |
@@ -3908,7 +3908,7 @@ Finish by running the checks in CLAUDE.md §4, then give me a short summary, the
 
 ### S7-P0 (E7-98) — Sprint 7 API contract
 
-**What this task does:** Write down the Sprint 7 routes already built, and add stubs for the admin modules that still have none.
+**What this task does:** Write down the Sprint 7 routes already built, and add stubs for the admin modules that still have none (no Settings route: PO decision 2 Dec 2026).
 
 Lane: Platform · Depends on: S6-P0
 
@@ -3924,7 +3924,7 @@ Read only these docs for this task:
 
 Do:
 1. Write packages/api-client/SPRINT-7-CONTRACT.md: list the Sprint 7 routes already built and merged, with their DTO names: E7-102 (customer reviews, review reports, author blocks; admin moderation and review reports; venue reviews), E7-103 (customer deletion request GET/POST; admin deletion list and anonymise) and E7-104 (admin reports terminal-reasons and attendance; GET /venue/revenue). Then the routes this task adds. Do not stub a route that already exists.
-2. Stubs (501) + DTOs for the admin modules of arch 09 §5 that have no route yet: GET /admin/dashboard; GET /admin/search?q=; GET PATCH /admin/settings; GET /admin/notifications; GET /admin/no-shows; GET /admin/bookings?… and GET /admin/bookings/{id} (full lifecycle history); POST /admin/bookings/{id}/cancel · /terminate-active · /correct. A Sprint7StubHttpTest checks each one. Regenerate the client (pnpm api:gen). Used by E7-99 and the admin screens.
+2. Stubs (501) + DTOs for the admin modules of arch 09 §5 that have no route yet: GET /admin/dashboard; GET /admin/search?q=; GET /admin/notifications; GET /admin/no-shows; GET /admin/bookings?… and GET /admin/bookings/{id} (full lifecycle history); POST /admin/bookings/{id}/cancel · /terminate-active · /correct. A Sprint7StubHttpTest checks each one. Regenerate the client (pnpm api:gen). Used by E7-99 and the admin screens.
 3. Update arch 09 (the one docs/ file this task may edit): add the routes E7-102/103/104 built that it does not list (POST /customer/reviews/{reviewId}/block-author, GET /customer/blocked-users, POST /customer/blocked-users/{blockId}/unblock, GET /customer/venues/{id}/review, GET /customer/account/deletion-request, GET /admin/reviews/{id}, GET /admin/reports/terminal-reasons, GET /admin/reports/attendance) and note that GET /customer/venues/{id}/reviews is readable without sign-in (PO decision 2 Dec 2026, E7-128).
 
 Done when (write these as tests first where possible):
