@@ -81,7 +81,7 @@ If you break these Terms we may warn you, limit or ban your account, cancel book
 
 ## 11. Ending your account
 
-You can delete your account from inside the app at any time; the Privacy Policy explains what is removed and what is kept. Bookings you still hold should be cancelled first.
+You can delete your account from inside the app at any time; the Privacy Policy explains what is removed and what is kept. When the deletion is completed, your upcoming bookings are cancelled; the app tells you this before you confirm.
 
 ## 12. Changes to these Terms
 
