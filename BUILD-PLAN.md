@@ -182,7 +182,7 @@ Reviews and reporting, account deletion, admin modules, reports, observability, 
 | S6-C1 | E7-95 | Clients | Customer app: tournaments | App: browse, create, join and leave tournaments. | S6-P0 |
 | S6-C2 | E7-96 | Clients | Dashboard: tournaments | Dashboard: tournament requests with sound, approve/reject, manage. | S6-P0 |
 | S6-C3 | E7-97 | Clients | Admin: tournaments | Admin: tournaments list and cancel. | S6-P0 |
-| S7-P0 | E7-98 | Platform | Sprint 7 API contract | Add all Sprint 7 API endpoints as stubs by day 2. | S6-P0 |
+| S7-P0 | E7-98 | Platform | Sprint 7 API contract | Write down the Sprint 7 routes already built, and add stubs for the admin modules that still have none. | S6-P0 |
 | S7-P1 | E7-99 | Platform | Remaining admin modules | Finish any admin module still missing (20 in total). | S7-P0 |
 | S7-P2 | E7-100 | Platform | Observability, alerts and abuse signals | Monitoring, alert rules and abuse signals. | S3-P2 |
 | S7-P3 | E7-101 | Platform | Deployment, backup and restore drill | Put it online (staging and production), backups and a restore test. | S0-P3, S7-P4 |
@@ -191,6 +191,8 @@ Reviews and reporting, account deletion, admin modules, reports, observability, 
 | S7-E2 | E7-103 | Engine | Account deletion and O19 | Customer asks to delete the account; admin completes it. | S6-E3 |
 | S7-E3 | E7-104 | Engine | Reports FR-AUD-11/12 and metrics | Admin reports: why bookings end, attendance per venue. | S3-E4, S3-E7 |
 | S7-E4 | E7-105 | Engine | Load test at 10× | Load test at 10 times the expected traffic. | S1-P6, S7-P3 |
+| S7-E5 | E7-127 | Engine | Account deletion cancels open bookings (PCR-016) | When an admin completes an account deletion, the customer's open bookings are cancelled and the venue is told. | S7-E2 |
+| S7-E6 | E7-128 | Engine | Reviews: guest reads, no reason to the author | Anyone can read a venue's reviews without signing in; the author is no longer told the admin's reason. | S7-E1 |
 
 ### Sprint 8 — Frontend catch-up and launch (17 – 28 Jan 2027)
 
@@ -204,6 +206,7 @@ Frontend finishes the Sprint 7 screens on the finished API; final RTL pass; stor
 | S7-C4 | E7-109 | Clients | Store and web release readiness | Store builds for testers (Play + TestFlight), dashboards online. | S7-P3 |
 | S7-C5 | E7-110 | Platform | Launch readiness checklist (PO) | Go through the launch checklist and sign it off. | S7-E4, S7-P3 |
 | S7-C6 | E7-117 | Clients | Dashboard: revenue screen | Dashboard revenue screen: online, manual and tournament revenue by business date, with an optional activity breakdown. | S7-P0 |
+| S7-C7 | E7-129 | Clients | Deletion screens: upcoming bookings are cancelled (PCR-016) | The customer and admin deletion screens say open bookings are cancelled; the new reason ACCOUNT_DELETED gets a label. | S7-C1, S7-C2, S7-E5 |
 
 ## Prompts
 
@@ -3905,33 +3908,31 @@ Finish by running the checks in CLAUDE.md §4, then give me a short summary, the
 
 ### S7-P0 (E7-98) — Sprint 7 API contract
 
-**What this task does:** Add all Sprint 7 API endpoints as stubs by day 2.
+**What this task does:** Write down the Sprint 7 routes already built, and add stubs for the admin modules that still have none.
 
 Lane: Platform · Depends on: S6-P0
+
+Why this task changed (PO decision 2 Dec 2026): E7-102, E7-103 and E7-104 were built before this contract, and E7-106 and E7-107 use their routes; all are merged. Their routes (including GET /venue/revenue, the PCR-014 block routes and the PCR-015 balances) are no longer stubbed here. What is left: write them down, stub the admin modules that have no route yet, and bring arch 09 up to date.
 
 ```text
 Read CLAUDE.md first. You are implementing task S7-P0 — "Sprint 7 API contract" (Platform lane) of the E7GZ PS build plan.
 
 Read only these docs for this task:
 - arch 09 §3.4, §5
-- docs/03-design Compliance UI Addendum
-- PCR-002 (customer-initiated account deletion) and PCR-003 (customer reporting of reviews)
-- PCR-014 (a Customer blocks a reviewer) and PCR-015 (Wallet and Points at account deletion)
+- FRS FR-ADM-01, FR-ADM-06, FR-ADM-07, FR-NTF-10, FRS §2.10
+- PCR-014, PCR-015, PCR-016
 
 Do:
-1. Stubs + DTOs for reviews, review reports, account deletion, remaining admin modules, reports FR-AUD-11/12; regenerate client.
+1. Write packages/api-client/SPRINT-7-CONTRACT.md: list the Sprint 7 routes already built and merged, with their DTO names: E7-102 (customer reviews, review reports, author blocks; admin moderation and review reports; venue reviews), E7-103 (customer deletion request GET/POST; admin deletion list and anonymise) and E7-104 (admin reports terminal-reasons and attendance; GET /venue/revenue). Then the routes this task adds. Do not stub a route that already exists.
+2. Stubs (501) + DTOs for the admin modules of arch 09 §5 that have no route yet: GET /admin/dashboard; GET /admin/search?q=; GET PATCH /admin/settings; GET /admin/notifications; GET /admin/no-shows; GET /admin/bookings?… and GET /admin/bookings/{id} (full lifecycle history); POST /admin/bookings/{id}/cancel · /terminate-active · /correct. A Sprint7StubHttpTest checks each one. Regenerate the client (pnpm api:gen). Used by E7-99 and the admin screens.
+3. Update arch 09 (the one docs/ file this task may edit): add the routes E7-102/103/104 built that it does not list (POST /customer/reviews/{reviewId}/block-author, GET /customer/blocked-users, POST /customer/blocked-users/{blockId}/unblock, GET /customer/venues/{id}/review, GET /customer/account/deletion-request, GET /admin/reviews/{id}, GET /admin/reports/terminal-reasons, GET /admin/reports/attendance) and note that GET /customer/venues/{id}/reviews is readable without sign-in (PO decision 2 Dec 2026, E7-128).
 
 Done when (write these as tests first where possible):
-- Merged by day 2.
+- SPRINT-7-CONTRACT.md lists every Sprint 7 route, built or stubbed.
+- Every new admin route answers 501 NOT_IMPLEMENTED with its DTOs in openapi.json, and Sprint7StubHttpTest checks each one.
+- Every Sprint 7 route in openapi.json is listed in arch 09.
 
-Carry-forward from E7-39 review (do these too):
-- Contract for the plan gap (PO decision 6 Oct 2026 (E7-39 review: arch 09 §4.1 lists the route, but no task owned it)): add the stub GET /venue/revenue?from=&to=&breakdown=activity (business dates, inclusive) -> totals for online, manual and tournament revenue per business date with an optional activity breakdown; no payment-method fields (FR-VEN-36). Used by E7-104 and S7-C6.
-
-PO decisions 16 Nov 2026 (do these too):
-- PCR-014: stubs for the customer to block the author of a review, to unblock, and to list my blocked users.
-- PCR-015: the customer's account-deletion request view carries the wallet balance and the points balance that will be lost.
-
-Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
+Constraints: stay inside this task's module(s); in docs/ edit only arch 09's route lists; do not edit V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
 ```
 
@@ -4210,6 +4211,70 @@ Constraints: stay inside this task's module(s); do not edit docs/ or V1__baselin
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
 ```
 
+### S7-E5 (E7-127) — Account deletion cancels open bookings (PCR-016)
+
+**What this task does:** When an admin completes an account deletion, the customer's open bookings are cancelled and the venue is told.
+
+Lane: Engine · Depends on: S7-E2
+
+Why this task exists (PO decisions 2 Dec 2026, PCR-016): E7-103 (#153) asked what happens to a deleted customer's future bookings. Answer: they are cancelled with a new reason, ACCOUNT_DELETED.
+
+```text
+Read CLAUDE.md first. You are implementing task S7-E5 — "Account deletion cancels open bookings (PCR-016)" (Engine lane) of the E7GZ PS build plan.
+
+Read only these docs for this task:
+- PCR-016
+- PCR-002, PCR-015
+- FRS §2.1, §2.6, FR-TRS-20, FR-PTS-16
+- arch 09 §1.5
+- CLAUDE.md §5 (migration safety)
+
+Do:
+1. Migration V<yyyyMMddHHmm>__booking_reason_account_deleted.sql: add ACCOUNT_DELETED to the Booking terminal-reason list with fee treatment NOT_APPLICABLE, and let the booking guards accept the four transitions of PCR-016 item 1. In the same PR: the .dbm, a change-report entry, the migration-lock line, an upgrade seed and the MigrationFilesTest check. Old rows are untouched. Needs PO review before merge.
+2. The Java reason enum gets ACCOUNT_DELETED (the enum test checks it matches the database).
+3. In the same command as iam.anonymise_user (identity AccountDeletions), cancel the customer's PENDING, VENUE_RESPONSE_EXPIRED, AWAITING_CUSTOMER_CONFIRMATION and future CONFIRMED online bookings with ACCOUNT_DELETED, through a booking.api port, following the Ban cascade (FR-TRS-20). ACTIVE continues. If the lock set or begin_command has to change, stop and ask Sayed first.
+4. The venue gets the same booking-cancelled notification and live update as for a Ban-cascade cancellation; the customer gets none.
+5. The terminal-reason report maps ACCOUNT_DELETED to the PLATFORM cause (TerminalReasonGroup, PCR-016 item 5).
+
+Done when (write these as tests first where possible):
+- After anonymisation each of the four states is CANCELLED ACCOUNT_DELETED, with its room or hold and its commitment released; an ACTIVE booking is untouched and completes normally.
+- No ledger row is written; the venue gets one cancellation notice per booking; the customer gets none.
+- The venue cannot send a Late Confirm for a deleted account's booking.
+- A repeated anonymisation still answers 403 ACCOUNT_DELETED and cancels nothing twice.
+- MigrationSafetyTest and MigrationFilesTest pass; the terminal-reason report shows ACCOUNT_DELETED under PLATFORM.
+
+Constraints: stay inside this task's module(s); in docs/ edit only the .dbm and the change report; do not edit V1__baseline.sql; follow CLAUDE.md §5.
+Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
+```
+
+### S7-E6 (E7-128) — Reviews: guest reads, no reason to the author
+
+**What this task does:** Anyone can read a venue's reviews without signing in; the author is no longer told the admin's reason.
+
+Lane: Engine · Depends on: S7-E1
+
+Why this task exists (PO decisions 2 Dec 2026 on E7-102, #147): guests may read reviews (API only; the app stays sign-in first), and HIDE/REMOVE no longer show the admin's reason to the author.
+
+```text
+Read CLAUDE.md first. You are implementing task S7-E6 — "Reviews: guest reads, no reason to the author" (Engine lane) of the E7GZ PS build plan.
+
+Read only these docs for this task:
+- FRS FR-REV-02, FR-REV-10
+- PCR-014
+- arch 09 §3.4
+
+Do:
+1. GET /customer/venues/{venueId}/reviews works without sign-in: an anonymous caller sees every public review; a signed-in caller's blocks still apply (PCR-014). Same route and DTO; the OpenAPI shows it as public; regenerate the client. The customer app is unchanged (it is sign-in first).
+2. The REVIEW_HIDDEN and REVIEW_REMOVED notifications to the author no longer carry the admin's reason (FR-REV-10 'where appropriate': the PO decided it is not). The reason stays in the moderation history and the admin views.
+
+Done when (write these as tests first where possible):
+- An anonymous GET returns 200 with the public reviews; a signed-in customer who blocked an author still sees none of that author's reviews.
+- No notification, email or in-app payload to the author contains the moderation reason; GET /admin/reviews/{id} still shows it.
+
+Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
+Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
+```
+
 ### S7-C1 (E7-106) — Customer app: reviews, reporting, delete account
 
 **What this task does:** App: reviews, report a review, delete account.
@@ -4424,6 +4489,35 @@ Requirements first, prototype for the look (PO decision 2 Oct 2026):
 - Status names, reason codes, timers and messages come only from docs/01-product and the backend's error codes, never from the prototype.
 - Every screen you add works in English and Arabic (RTL, CSS logical properties only).
 - In your summary, list the screens and states you built that are NOT in the prototype, so the reviewer can check them against the requirements.
+
+Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
+Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
+```
+
+### S7-C7 (E7-129) — Deletion screens: upcoming bookings are cancelled (PCR-016)
+
+**What this task does:** The customer and admin deletion screens say open bookings are cancelled; the new reason ACCOUNT_DELETED gets a label.
+
+Lane: Clients · Depends on: S7-C1, S7-C2, S7-E5
+
+Why this task exists (PO decisions 2 Dec 2026, PCR-016): deletion now cancels open bookings, and the customer is told before confirming.
+
+```text
+Read CLAUDE.md first. You are implementing task S7-C7 — "Deletion screens: upcoming bookings are cancelled (PCR-016)" (Clients lane) of the E7GZ PS build plan.
+
+Read only these docs for this task:
+- PCR-016 (items 4 and 6)
+- PCR-015
+
+Do:
+1. Customer app, Delete Account screen: add a line saying upcoming bookings are cancelled when the deletion is completed, next to the Wallet and Points balances. Text in i18n.
+2. Admin, account-deletion completion: the confirmation says the customer's open bookings are cancelled and an ACTIVE booking continues.
+3. Label the booking reason ACCOUNT_DELETED wherever booking reasons are shown: Admin (EN) and Venue Dashboard (EN + AR).
+
+Done when (write these as tests first where possible):
+- Both deletion screens show the new line before the confirm button.
+- ACCOUNT_DELETED has a label in Admin (EN) and in the Dashboard (EN + AR, checked in RTL).
+- pnpm --filter for each touched app: lint typecheck test build pass.
 
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
