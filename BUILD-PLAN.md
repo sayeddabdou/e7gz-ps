@@ -207,6 +207,7 @@ Frontend finishes the Sprint 7 screens on the finished API; final RTL pass; stor
 | S7-C5 | E7-110 | Platform | Launch readiness checklist (PO) | Go through the launch checklist and sign it off. | S7-E4, S7-P3 |
 | S7-C6 | E7-117 | Clients | Dashboard: revenue screen | Dashboard revenue screen: online, manual and tournament revenue by business date, with an optional activity breakdown. | S7-P0 |
 | S7-C7 | E7-129 | Clients | Deletion screens: upcoming bookings are cancelled (PCR-016) | The customer and admin deletion screens say open bookings are cancelled; the new reason ACCOUNT_DELETED gets a label. | S7-C1, S7-C2, S7-E5 |
+| S7-C8 | E7-130 | Clients | Admin: dashboard, search, bookings, no-shows, notifications, settings | Admin screens for the Sprint 7 admin routes: home dashboard, global search, global bookings with cancel / terminate / correct, no-show records, notifications, Settings page. | S7-P0, S7-P1 (to connect to the real API) |
 
 ## Prompts
 
@@ -4518,6 +4519,55 @@ Done when (write these as tests first where possible):
 - Both deletion screens show the new line before the confirm button.
 - ACCOUNT_DELETED has a label in Admin (EN) and in the Dashboard (EN + AR, checked in RTL).
 - pnpm --filter for each touched app: lint typecheck test build pass.
+
+Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
+Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
+```
+
+### S7-C8 (E7-130) — Admin: dashboard, search, bookings, no-shows, notifications, settings
+
+**What this task does:** Admin web screens for the Sprint 7 admin routes: home dashboard, global search, global bookings with cancel / terminate / correct, no-show records, admin notifications, and a Settings page.
+
+Lane: Clients · Depends on: S7-P0, S7-P1 (to connect to the real API)
+
+Why this task exists (PO decision 3 Dec 2026): E7-99 builds only the backend of these admin modules, and no Clients task built their screens.
+
+```text
+Read CLAUDE.md first. You are implementing task S7-C8 — "Admin: dashboard, search, bookings, no-shows, notifications, settings" (Clients lane) of the E7GZ PS build plan.
+
+Read only these docs for this task:
+- packages/api-client/SPRINT-7-CONTRACT.md (routes, PO decisions D1-D4, §2, §3)
+- arch 09 §5
+- FRS FR-ADM-01, FR-ADM-06, FR-ADM-07, FR-NTF-10, §2.10
+- Product v5.0 §51.6, §51.7, §52.6
+- Platform Admin prototype
+
+Do:
+1. Build against `pnpm mock` until E7-99 is merged, then check every screen against the real API (local bootRun).
+2. Dashboard (admin home, features/dashboard): GET /admin/dashboard - today's bookings by status, pending venue requests, active venues, new customers today, and the open-work counts (unacknowledged alerts, open review reports, open deletion requests, active emergencies, open owner reviews). Counts only; each tile links to its existing list, and the booking figures to Global Bookings (PO decision D1).
+3. Global Search (features/search, in the header): GET /admin/search?q= from 2 characters; results grouped as bookings, users and venues (up to 5 of each, D3), each opening its detail.
+4. Global Bookings (features/bookings): GET /admin/bookings with the filters from, to, area, venue, activity, status, source and q, newest first, cursor paging; the detail GET /admin/bookings/{bookingId} shows every field of §51.6 and the full lifecycle history in order, each status and reason as a label.
+5. Booking remediation on the detail: Cancel, Terminate (ACTIVE) and Correct, as SPRINT-7-CONTRACT.md §2 describes. Each asks for a reason; Correct also asks whether a service failure is established. Send one Idempotency-Key per attempt and reuse it when retrying the same attempt. Show 409 ADMIN_ACTION_NOT_ALLOWED and the other codes through adminErrors; the server decides, the screen never states the rule itself.
+6. No-show Records (features/no-shows): GET /admin/no-shows with the filters user, venue, from and to; show reversed rows as reversed, the consecutive count, the penalty stage, what it caused (CREATE / EXTEND / none) and the ban. Reversing stays on the existing attendance screens.
+7. Admin notifications (features/notifications): GET /admin/notifications (newest first, cursor paging) and POST /admin/notifications/{notificationId}/read; each ADMIN_* code and its params become English text in the app (ADR-021). These are not the admin alerts (GET /admin/alerts).
+8. Settings (PO decision D2, no route of its own): one Settings page that groups the existing Fees, Points settings and Global rules screens; no new API call.
+
+Done when (write these as tests first where possible):
+- Every screen has loading, empty and error states; every value comes from the API; error codes map to text through adminErrors.
+- Remediation: the reason is required, Correct needs the service-failure answer, and a retry of the same attempt reuses its Idempotency-Key (tests).
+- Search does not call the API under 2 characters (test).
+- pnpm --filter admin-web lint typecheck test build pass.
+
+Why this task exists (PO decision 3 Dec 2026): E7-99 builds only the backend of these admin modules, and no Clients task built their screens.
+
+Requirements first, prototype for the look (PO decision 2 Oct 2026):
+- The requirement docs in the read list decide WHAT this task must show and do. The prototype decides only HOW it looks. An approved PCR (every PCR-0xx file in docs/01-product, PCR-001 onward) overrides the FRS lines it amends.
+- Before coding, list every screen, state and action the requirements need for this task (including empty, loading, error, not-allowed/ineligible and banned states) and compare it with the prototype.
+- Anything the requirements need that the prototype does not show: build it anyway, in the same design: @e7gz/tokens, the components and layout patterns already used in this app and in the prototype. Never invent a new visual style.
+- Anything the prototype shows that the requirements do not define (a status, rule, timer, button or message): do not build it; list it as a question for the PO.
+- Status names, reason codes, timers and messages come only from docs/01-product and the backend's error codes, never from the prototype.
+- Platform Admin is English only (FRS §3.3).
+- In your summary, list the screens and states you built that are NOT in the prototype, so the reviewer can check them against the requirements.
 
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
