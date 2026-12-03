@@ -79,7 +79,11 @@ class IdempotencyScopeTest {
             "post /api/v1/customer/tournaments/{tournamentId}/cancel",
             "post /api/v1/venue/tournaments/{tournamentId}/cancel",
             "post /api/v1/venue/tournaments/{tournamentId}/operational-termination",
-            "post /api/v1/admin/tournaments/{tournamentId}/cancel");
+            "post /api/v1/admin/tournaments/{tournamentId}/cancel",
+            // Sprint 7 (E7-98): admin booking remediation cancels commitments and moves Booking Fee refunds, E7-99.
+            "post /api/v1/admin/bookings/{bookingId}/cancel",
+            "post /api/v1/admin/bookings/{bookingId}/terminate-active",
+            "post /api/v1/admin/bookings/{bookingId}/correct");
 
     /** Writes outside ADR-015's scope, so the header is accepted but optional. */
     static final Map<String, List<String>> OPTIONAL = Map.ofEntries(
@@ -143,7 +147,8 @@ class IdempotencyScopeTest {
                     "post /api/v1/customer/notifications/devices/{deviceId}/revoke",
                     "post /api/v1/venue/push-subscriptions",
                     "post /api/v1/venue/push-subscriptions/{subscriptionId}/revoke",
-                    "post /api/v1/venue/notifications/{notificationId}/read")),              // E7-55
+                    "post /api/v1/venue/notifications/{notificationId}/read",                // E7-55
+                    "post /api/v1/admin/notifications/{notificationId}/read")),              // E7-98 (E7-99)
             Map.entry("reviews, reports, blocks and moderation (E7-102: no booking, commitment, money or points; a "
                     + "repeat is REVIEW_ALREADY_EXISTS, REVIEW_REPORT_ALREADY_OPEN or the same block, a repeated "
                     + "moderation is refused, a repeated resolution answers the same Report)", List.of(

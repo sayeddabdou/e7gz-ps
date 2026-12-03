@@ -11,6 +11,7 @@
 **Updated:** 16 October 2026 — E7-57: `verify-phone` takes `password` for a code from `otp/send` (`§3.1`).
 **Updated:** 17 October 2026 — Sprint 4 contract decisions (E7-65): `ADMIN_ACTION_NOT_ALLOWED` (`§1.5`); admin users, trust, ban, attendance, wallet, points, referral and points-settings routes (`§5`); global rules joined on 20 October 2026 (`§5`).
 **Updated:** 19 November 2026 — Sprint 5 contract decisions (E7-77): `OPERATIONAL_STATE_CHANGED` (`§1.5`); venue lists of closures, maintenance and emergencies, preview + commit for closures and for emergency extend and convert, an Emergency's opening-hours change through the hours commit (`§4.2`); read-only admin owner-review and emergency lists, the venue-account list, and the `Idempotency-Key` on venue-account disable and enable (`§5`). Details: `packages/api-client/SPRINT-5-CONTRACT.md`.
+**Updated:** 2 December 2026 — Sprint 7 contract (E7-98): the routes E7-102, E7-103 and E7-104 built before the contract are listed — review author blocks and the customer's own review (`§3.2`, `§3.4`), the deletion-request read (`§3.1`), the admin review detail and the two reports (`§5`); the admin Dashboard, Global Bookings, booking remediation, No-show Records, notifications and Global Search are defined, and Settings has no route of its own (`§5`); Product Owner decisions of 2 December 2026. Details: `packages/api-client/SPRINT-7-CONTRACT.md`.
 
 **Style.** REST + JSON over HTTPS, base `/api/v1`, OpenAPI 3.1 generated from code, typed TypeScript clients generated for all three surfaces (`ADR-012`).
 
@@ -224,6 +225,7 @@ sequenceDiagram
 | `POST` | `/customer/profile/phone/verify` | customer | `FR-ACC-07` — confirms the new phone; Product Owner decision, 11 Oct 2026 (E7-54) |
 | `POST` | `/customer/profile/email/verify` | customer | `FR-ACC-05` |
 | `GET` | `/customer/account-standing` | customer | `FR-TRS-15`, `FR-ACC-11` |
+| `GET` | `/customer/account/deletion-request` | customer | `FR-ACC-10`, PCR-015 — the open request, if any, and the Wallet and Points balances that deletion loses (E7-103) |
 | `POST` | `/customer/account/deletion-request` | customer | `FR-ACC-10` — create/reuse unresolved request; no hard delete |
 
 `GET /customer/account-standing` returns **exactly one current ban** plus penalty stage, current consecutive count, current threshold, ban start, ban until and remaining time (`FR-TRS-15`), and Verified Player qualification progress and operational status as **two separate fields** (`FR-ACC-11`).
@@ -243,8 +245,10 @@ sequenceDiagram
 | `GET` | `/customer/venues?areaId=&activity=&lat=&lng=&cursor=` | manual area is a **hard filter** even with location on | `FR-DIS-01`, `FR-DIS-02` |
 | `GET` | `/customer/venues/map?bounds=&activity=` | markers under the **same eligibility rules as the list** | `FR-DIS-10` |
 | `GET` | `/customer/venues/{id}?activity=` | details, incl. opening hours and *Closed Now / Opens at* state | `FR-DIS-06`, `FR-DIS-11` |
-| `GET` | `/customer/venues/{id}/reviews` | current usernames only | `FR-REV-02` |
+| `GET` | `/customer/venues/{id}/reviews` | current usernames only; readable without sign-in, and a signed-in customer's blocks apply (Product Owner decision, 2 Dec 2026, E7-128) | `FR-REV-02`, PCR-014 |
 | `POST` | `/customer/reviews/{reviewId}/report` | signed-in customer; `{reason, details?}`; report only, no moderation side effect | `FR-REV-11` |
+| `POST` | `/customer/reviews/{reviewId}/block-author` | signed-in customer; hides every Review by that author from this customer only; the block is addressed by its own `blockId`, no user id is answered (E7-102) | PCR-014 |
+| `GET` | `/customer/blocked-users?cursor=&limit=` · `POST /customer/blocked-users/{blockId}/unblock` | signed-in customer; unblock sets `unblockedAt`, nothing is deleted (E7-102) | PCR-014 |
 | `GET` | `/customer/find-available?areaId=&activity=&date=&startTime=&durationMinutes=` | whole-interval availability; **no price filter** | `FR-DIS-12` |
 
 **Venue card payload** (`FR-DIS-03`): `image · name · area · distance · startingPrice · nearestAvailableAt · averageRating · reviewCount`. `nearestAvailableAt` comes from the projection and is explicitly a snapshot (`FR-AVL-11`).
@@ -321,7 +325,7 @@ Venues with marketplace `ONBOARDING`, `INACTIVE` or `SUSPENDED` are absent from 
 | `POST` | `/customer/tournaments/{id}/cancel` — creator, before the checkpoint only | `FR-TRN-21` |
 | `GET` | `/customer/points` · `/customer/referrals` — a Points item's `cause` includes `BOOKING_FEE_PAYMENT` (spent on a Booking Fee) and `BOOKING_FEE_REFUND` (given back by its refund), PCR-010 | `FR-PTS-01`, `FR-PTS-06`, PCR-010 |
 | `GET` | `/customer/wallet` — balance + transactions, read-only | `FR-PTS-10`, `FR-PTS-11` as amended by PCR-004 and PCR-009 |
-| `POST` `PATCH` `DELETE` | `/customer/venues/{id}/review` | `FR-REV-01`…`FR-REV-07` |
+| `GET` `POST` `PATCH` `DELETE` | `/customer/venues/{id}/review` — `GET` is the customer's own review in any status, so the author sees *Pending Review* (E7-102) | `FR-REV-01`…`FR-REV-07` |
 | `GET` `POST` | `/customer/notifications` · `/{id}/read` · `/devices` | `FR-NTF-02` |
 | `POST` | `/customer/notifications/devices/{id}/revoke` — revoked, never deleted (`08 §4`) | Product Owner decision, 5 Oct 2026 (E7-39) |
 
@@ -439,7 +443,7 @@ Rules (`ADR-011`): the Owner Password is a PIN of exactly 4 digits (PCR-006). Bo
 
 | Area | Endpoints | FR |
 |---|---|---|
-| Dashboard | `GET /admin/dashboard` | `FR-ADM-01` |
+| Dashboard | `GET /admin/dashboard` — counts only, each linking to its module: today's bookings by status (business date, Africa/Cairo), PENDING venue requests now, ACTIVE venues, customers registered today, and the open work (unacknowledged alerts, open review reports, open deletion requests, active emergencies, open owner reviews) (Product Owner decision, 2 Dec 2026, E7-98) | `FR-ADM-01` |
 | Areas | `GET POST PATCH /admin/areas` · `POST /{id}/activate` · `/deactivate` | `FR-VEN-12`, `FR-VEN-47` |
 | Venues & onboarding | `GET POST PATCH /admin/venues` · `GET /admin/venues/{id}` (with its venue account) · `POST /admin/venues/{id}/onboarding/complete` (ONBOARDING → INACTIVE) · `POST /{id}/activate` · `/deactivate` · `/suspend` `{reason}` — while a venue is ONBOARDING, completing onboarding is its only status action (Product Owner decision, 2 Oct 2026); `PATCH` with `activities` replaces the venue's list · `GET POST /admin/venues/{id}/resources` `{activity, consoleType?}` | `FR-ADM-02`, `FR-VEN-07`, `FR-VEN-41` — status actions and admin resource creation: Product Owner decision, 2 Oct 2026 |
 | Venue photos | `GET POST /admin/venues/{id}/images` · `POST /admin/venues/{id}/images/{imageId}/confirm` · `PUT /admin/venues/{id}/images/order` `{imageIds}` · `POST /admin/venues/{id}/images/{imageId}/remove` — same two-step upload as §4.2, no Owner Password | `FR-ADM-02`, PCR-005 — Product Owner decision, 2 Oct 2026 |
@@ -448,22 +452,23 @@ Rules (`ADR-011`): the Owner Password is a PIN of exactly 4 digits (PCR-006). Bo
 | Activities | `GET /admin/activities` — **view only**: the three activities and how many venues offer each; a venue's activities are set on the venue | `FR-ADM-01` — Product Owner decision, 2 Oct 2026 |
 | Users | `GET /admin/users?q=&cursor=&limit=` · `/{id}` — in the Sprint 4 contract (Product Owner decision D4, 17 Oct 2026, E7-65) · `GET /account-deletion-requests` · `POST /{id}/anonymise` — anonymisation can complete a linked Customer request and executes O19, including Tournament `ACCOUNT_DELETED` precedence | `FR-ADM-04`, `FR-ACC-10`, `FR-TRN-26` |
 | Verified Players | `GET /admin/verified-players` · `POST /{userId}/suspend` · `/revoke` · `/restore` | `FR-ADM-05`, `FR-ACC-15` |
-| Reviews moderation | `GET /admin/reviews` · `POST /{id}/approve` · `/hide` · `/restore` · `/remove` · `GET /admin/review-reports` · `POST /admin/review-reports/{id}/resolve` | `FR-REV-08`, `FR-REV-11` |
-| Global bookings | `GET /admin/bookings?…` · `/{id}` — **full lifecycle history** | `FR-ADM-06` |
-| Booking remediation | `POST /admin/bookings/{id}/cancel` · `/terminate-active` · `/correct` | `FRS §2.10` |
+| Reviews moderation | `GET /admin/reviews?status=&venueId=&userId=&reported=&cursor=&limit=` · `GET /admin/reviews/{id}` (E7-102) · `POST /{id}/approve` · `/hide` · `/restore` · `/remove` · `GET /admin/review-reports` · `POST /admin/review-reports/{id}/resolve` | `FR-REV-08`, `FR-REV-11` |
+| Global bookings | `GET /admin/bookings?from=&to=&areaId=&venueId=&activity=&status=&source=&q=&cursor=&limit=` — `from`/`to` are business dates, inclusive; `q` searches the Booking ID, the customer's username, name or phone, and the venue · `/{id}` — **full lifecycle history** (E7-98) | `FR-ADM-06` |
+| Booking remediation | `POST /admin/bookings/{id}/cancel` `{reason}` — a non-terminal booking that is not ACTIVE → CANCELLED `ADMIN_CANCELLED` · `/terminate-active` `{reason}` — ACTIVE only → CANCELLED `ADMIN_CANCELLED` · `/correct` `{reason, serviceFailure}` — any non-terminal booking → CANCELLED `ADMIN_CORRECTION`, Booking Fee refunded only when `serviceFailure`. The route decides the reason; all three require the `Idempotency-Key` (Product Owner decision, 2 Dec 2026, E7-98) | `FRS §2.10`, `FRS §2.6` |
 | Attendance remediation | `POST /admin/bookings/{id}/attendance/reverse-check-in` · `/reverse-late-present` · `/reverse-no-show` `{reason}` · `/correct` `{correctedOutcome, reason}` — in the Sprint 4 contract (Product Owner decision D1, 17 Oct 2026, E7-65) | `FR-ATT-11`, `FR-ATT-13` |
-| No-show records | `GET /admin/no-shows` | `FR-ADM-07` |
+| No-show records | `GET /admin/no-shows?userId=&venueId=&from=&to=&cursor=&limit=` — newest first, reversed ones included (E7-98) | `FR-ADM-07` |
+| Reports | `GET /admin/reports/terminal-reasons?from=&to=&venueId=` · `GET /admin/reports/attendance?from=&to=&venueId=` — business dates, inclusive, at most 366 days (E7-104) | `FR-AUD-11`, `FR-AUD-12` |
 | Trust | `POST /admin/users/{id}/trust-adjustment` `{counterAfter, penaltyStageAfter, reason}` · `POST /admin/users/{id}/bans/{banId}/lift` `{reason}` · `/shorten` `{endsAt, reason}` · `/correct` `{reason}` — ban routes sit under the user; `/correct` kept (Product Owner decision D2, 17 Oct 2026, E7-65) | `FR-TRS-27` |
 | Tournaments | `GET /admin/tournaments?venueId=&status=&hostType=` · `GET /{id}` — detail with participants, Product Owner decision 26 Nov 2026 (E7-88) · `POST /{id}/cancel` | `FR-ADM-08` |
 | Wallet · Points · Referrals | `GET /admin/wallet` · `/points` · `GET /admin/users/{id}/wallet` · `/points` (one user's history) · `POST /points/adjust` `{userId, amount, reason}` · `GET /referrals` · `POST /referrals/{id}/invalidate` `{reason}` | `FR-ADM-09`, `FR-PTS-09`, `FR-PTS-11` |
 | Fees | `GET PUT /admin/fees` — global booking fee: its mode (`bookingFeeMode`: `PER_BOOKING` · `PER_HOUR`), the per-booking amount (`bookingFee`) and the per-hour amount (`bookingFeePerHour`); tournament creation fee | `FR-ADM-10`, PCR-010 |
 | Points settings | `GET PUT /admin/points/settings` — completed-booking points, referral points, wallet-refund switch, and the Points per fee unit (`pointsPerFeeUnit`, even, from 2; PCR-010), through `loyalty.configure` (Product Owner decision D3, 17 Oct 2026, E7-65) | `FR-PTS-01`, `FR-PTS-07`, `01 §14` A8, PCR-010 |
 | Global rules | `GET /admin/global-rules` — **read-only** for the no-show ladder; in the Sprint 4 contract (Product Owner decision D7, 20 Oct 2026, E7-65) | `FR-TRS-13`, `NFR-37` |
-| Notifications | `GET /admin/notifications` · `/alerts` | `FR-NTF-10` |
+| Notifications | `GET /admin/notifications?cursor=&limit=` · `POST /admin/notifications/{id}/read` — the signed-in admin's in-app `ADMIN_*` notifications, the same shape as the customer and venue lists (E7-98); the alerts are `GET /admin/alerts` (E7-56) | `FR-NTF-10` |
 | Admin alerts | `GET /admin/alerts?acknowledged=&kind=&severity=&cursor=&limit=` — open alerts by default, newest first, cursor paging · `POST /admin/alerts/{alertId}/acknowledge` `{reason?}` → 200 the alert; the same admin again returns it, another admin → 409 `ADMIN_ALERT_ALREADY_ACKNOWLEDGED` | `NFR-29`, `11 §5.4`, `12 §6` — Product Owner decision, 15 Oct 2026 (E7-56) |
 | Notification delivery recovery | `POST /admin/notification-deliveries/{deliveryId}/recover` `{reason}` → 204 — "try again" for one `DEAD_LETTER` delivery through `notification.recover_dead_letter` (audited); an outbox event in `DEAD_LETTER` stays final | `08 §4.3` — Product Owner decisions, 9 and 10 Oct 2026 (E7-41, E7-43) |
-| Global search | `GET /admin/search?q=` | `FR-ADM-01` |
-| Settings | `GET PATCH /admin/settings` | `FR-ADM-01` |
+| Global search | `GET /admin/search?q=` — at least 2 characters; grouped, up to 5 each: a booking by its exact Booking ID, users by username, name or phone, venues by name (Product Owner decision, 2 Dec 2026, E7-98) | `FR-ADM-01` |
+| Settings | no route of its own: the Settings screen groups `GET PUT /admin/fees`, `GET PUT /admin/points/settings` and `GET /admin/global-rules` (Product Owner decision, 2 Dec 2026, E7-98) | `FR-ADM-01` |
 
 **Rules that shape the admin surface:**
 
