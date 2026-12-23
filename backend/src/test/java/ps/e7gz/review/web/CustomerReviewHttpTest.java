@@ -1,11 +1,14 @@
 package ps.e7gz.review.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static ps.e7gz.review.web.ReviewHttpSupport.rating;
 import static ps.e7gz.support.fixtures.Fixtures.aUser;
 import static ps.e7gz.support.fixtures.Fixtures.aVenue;
+import static ps.e7gz.support.fixtures.Fixtures.anAdmin;
 
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
@@ -14,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import ps.e7gz.common.security.AccessTokens;
 import ps.e7gz.support.IntegrationTest;
@@ -179,11 +183,56 @@ class CustomerReviewHttpTest extends IntegrationTest {
         http.list(author.id(), venue, "").andExpect(jsonPath("$.data.items[0].username").value(now));
     }
 
-    /** The list needs a signed-in Customer: it leaves out the Reviews of Users the reader blocked (PCR-014). */
+    /** E7-128 (PO decision 2 Dec 2026): a guest reads every public Review, paged, with nothing of its own. */
     @Test
-    void theListNeedsASignedInCustomer() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .get("/api/v1/customer/venues/{v}/reviews", venue))
+    void aGuestReadsThePublicReviews() throws Exception {
+        UUID first = http.reviewed(author.id(), venue, 5, "One");
+        Fixtures.User second = aUser().verified().create();
+        UUID last = http.reviewed(second.id(), venue, 4, "Two");
+        UUID hidden = http.reviewed(aUser().verified().create().id(), venue, 1, "Three");
+        mvc.perform(post("/api/v1/admin/reviews/{id}/hide", hidden)
+                        .header("Authorization", http.admin(anAdmin().create().id()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Spam\"}"))
+                .andExpect(status().isOk());
+
+        String page = http.listAsGuest(venue, "?limit=1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].reviewId").value(last.toString()))
+                .andExpect(jsonPath("$.data.items[0].username").value(second.username()))
+                .andExpect(jsonPath("$.data.items[0].mine").value(false))
+                .andExpect(jsonPath("$.data.items[0].userId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].fullName").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        http.listAsGuest(venue, "?limit=1&cursor=" + JsonPath.read(page, "$.data.nextCursor"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].reviewId").value(first.toString()))
+                .andExpect(jsonPath("$.data.nextCursor").value((Object) null));
+        http.listAsGuest(UUID.randomUUID(), "")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    /**
+     * E7-128: a token that is sent still counts. A bad or expired one is 401, never a silent guest read that would show
+     * the Reviews of blocked authors; another identity type is 403. Only the list is open to guests.
+     */
+    @Test
+    void aTokenSentToTheListIsStillCheckedAndTheOtherReviewRoutesStayClosed() throws Exception {
+        mvc.perform(get("/api/v1/customer/venues/{v}/reviews", venue).header("Authorization", "Bearer not-a-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/customer/venues/{v}/reviews", venue)
+                        .header("Authorization", http.admin(anAdmin().create().id())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        mvc.perform(get("/api/v1/customer/venues/{v}/review", venue)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/customer/venues/{v}/review", venue).contentType(MediaType.APPLICATION_JSON)
+                .content(ReviewHttpSupport.body(5, "Guest"))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/customer/reviews/{r}/block-author", UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/customer/blocked-users")).andExpect(status().isUnauthorized());
     }
 }

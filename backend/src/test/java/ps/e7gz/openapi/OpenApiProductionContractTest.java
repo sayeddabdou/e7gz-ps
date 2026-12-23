@@ -67,7 +67,8 @@ class OpenApiProductionContractTest extends IntegrationTest {
      * other operation — venue, admin, and any authenticated customer route such as profile or bookings — needs one.
      * Registration and phone OTP are E7-13's; login, refresh and logout of the three route groups E7-14's. Customer
      * password reset (arch 09 section 3.1) is in the Sprint 3 contract (E7-54) and built by E7-57. The current Terms
-     * and Privacy Policy are public too: the sign-up screen reads them (PCR-013, E7-124).
+     * and Privacy Policy are public too: the sign-up screen reads them (PCR-013, E7-124). So is a Venue's Review list
+     * (PO decision 2 Dec 2026, E7-128).
      */
     static final Set<String> PUBLIC_OPERATIONS = Set.of(
             "post /api/v1/customer/auth/register",
@@ -88,6 +89,7 @@ class OpenApiProductionContractTest extends IntegrationTest {
             "get /api/v1/customer/venues",
             "get /api/v1/customer/venues/map",
             "get /api/v1/customer/venues/{venueId}",
+            "get /api/v1/customer/venues/{venueId}/reviews",
             "get /api/v1/customer/find-available",
             "get /api/v1/customer/legal");
 

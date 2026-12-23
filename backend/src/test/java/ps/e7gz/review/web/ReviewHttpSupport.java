@@ -69,6 +69,11 @@ final class ReviewHttpSupport {
                 .header("Authorization", customer(reader)));
     }
 
+    /** The same list without a token (PO decision 2 Dec 2026, E7-128). */
+    ResultActions listAsGuest(UUID venue, String query) throws Exception {
+        return mvc.perform(get("/api/v1/customer/venues/{v}/reviews" + query, venue));
+    }
+
     ResultActions report(UUID reporter, UUID review, String json) throws Exception {
         return mvc.perform(post("/api/v1/customer/reviews/{r}/report", review)
                 .header("Authorization", customer(reporter)).contentType(MediaType.APPLICATION_JSON).content(json));

@@ -25334,7 +25334,7 @@
     },
     "/api/v1/admin/reviews/{reviewId}/hide": {
       "post": {
-        "description": "No longer public nor in the rating; notifies the author with the reason (REVIEW_HIDDEN).",
+        "description": "No longer public nor in the rating; notifies the author, without the reason (REVIEW_HIDDEN).",
         "operationId": "adminHideReview",
         "parameters": [
           {
@@ -25726,7 +25726,7 @@
     },
     "/api/v1/admin/reviews/{reviewId}/remove": {
       "post": {
-        "description": "Terminal; starts the author's 30-day cooldown for this Venue (Spec v5 section 49.6); notifies the author with the reason (REVIEW_REMOVED).",
+        "description": "Terminal; starts the author's 30-day cooldown for this Venue (Spec v5 section 49.6); notifies the author, without the reason (REVIEW_REMOVED).",
         "operationId": "adminRemoveReview",
         "parameters": [
           {
@@ -54104,7 +54104,7 @@
     },
     "/api/v1/customer/venues/{venueId}/reviews": {
       "get": {
-        "description": "ACTIVE Reviews only, newest first, cursor paging; the author's current username only. Reviews by Users the reader blocked are left out; nothing else changes (the rating included).",
+        "description": "ACTIVE Reviews only, newest first, cursor paging; the author's current username only. Reviews by Users the reader blocked are left out; nothing else changes (the rating included). No sign-in needed: a guest sees them all. A Bearer token that is sent is still checked (401, 403).",
         "operationId": "customerListVenueReviews",
         "parameters": [
           {
@@ -54396,11 +54396,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "summary": "A Venue's public Reviews (FR-REV-02, PCR-014)",
         "tags": [
           "customer-reviews"

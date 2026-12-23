@@ -43,13 +43,13 @@ import ps.e7gz.review.internal.ReviewRow;
  * section 5.3), never a name or a user id. No Idempotency-Key: a Review moves no booking, commitment, money or points
  * (CLAUDE.md section 5, PO decision 3 Oct 2026); a repeated create is {@code REVIEW_ALREADY_EXISTS}.
  *
- * <p>The list is for a signed-in Customer only: it leaves out the Reviews of Users the reader blocked (PCR-014), so it
- * needs the reader. The Venue's rating and review count are on the public venue details.
+ * <p>A guest may read the list (PO decision 2 Dec 2026, E7-128); a signed-in Customer's leaves out the Reviews of Users
+ * they blocked (PCR-014). Every other route here needs the Customer, so each declares the Bearer scheme itself. The
+ * Venue's rating and review count are on the public venue details.
  */
 @RestController
 @RequestMapping("/api/v1/customer")
 @Tag(name = "customer-reviews")
-@SecurityRequirement(name = OpenApiConfig.BEARER)
 public class CustomerReviewController {
 
     private final CustomerReviews reviews;
@@ -68,20 +68,24 @@ public class CustomerReviewController {
     @GetMapping("/venues/{venueId}/reviews")
     @Operation(operationId = "customerListVenueReviews", summary = "A Venue's public Reviews (FR-REV-02, PCR-014)",
             description = "ACTIVE Reviews only, newest first, cursor paging; the author's current username only. "
-                    + "Reviews by Users the reader blocked are left out; nothing else changes (the rating included).")
+                    + "Reviews by Users the reader blocked are left out; nothing else changes (the rating included). "
+                    + "No sign-in needed: a guest sees them all. A Bearer token that is sent is still checked (401, 403).")
     @ApiError(status = 400, codes = ApiErrorCode.VALIDATION_FAILED)
+    @ApiError(status = 401, codes = ApiErrorCode.UNAUTHENTICATED)
+    @ApiError(status = 403, codes = ApiErrorCode.FORBIDDEN)
     @ApiError(status = 404, codes = ApiErrorCode.NOT_FOUND)
     public DataResponse<PageView<CustomerVenueReview>> list(
             @PathVariable UUID venueId,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) @Min(1) @Max(100) Integer limit,
             @AuthenticationPrincipal AuthenticatedSubject customer) {
-        var page = reviews.list(customer.id(), venueId, cursor, limit);
+        var page = reviews.list(customer == null ? null : customer.id(), venueId, cursor, limit);
         return meta.data(new PageView<>(page.items().stream().map(CustomerVenueReview::of).toList(),
                 page.nextCursor()));
     }
 
     @GetMapping("/venues/{venueId}/review")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
     @Operation(operationId = "customerGetMyVenueReview", summary = "My current Review of the Venue (FR-REV-03)",
             description = "Any status but REMOVED: PENDING_MODERATION is shown to its author as pending, HIDDEN as "
                     + "hidden (Spec v5 section 49.4). NOT_FOUND when there is none.")
@@ -92,6 +96,7 @@ public class CustomerReviewController {
     }
 
     @PostMapping("/venues/{venueId}/review")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "customerCreateVenueReview", summary = "Review a Venue (FR-REV-01, FR-REV-05, FR-REV-07)",
             description = "An account-verified Customer; no booking needed; a banned one too (FR-ACC-17). Starts "
@@ -109,6 +114,7 @@ public class CustomerReviewController {
     }
 
     @PatchMapping("/venues/{venueId}/review")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
     @Operation(operationId = "customerEditVenueReview", summary = "Edit my Review of the Venue (FR-REV-03)",
             description = "Rating and comment; the status is kept - a HIDDEN Review stays HIDDEN (Spec v5 section "
                     + "49.4). NOT_FOUND when there is no current Review.")
@@ -122,6 +128,7 @@ public class CustomerReviewController {
     }
 
     @DeleteMapping("/venues/{venueId}/review")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "customerDeleteVenueReview", summary = "Delete my Review of the Venue (FR-REV-06)",
             description = "No longer public; its moderation history is kept, and no cooldown starts (Spec v5 "
@@ -132,6 +139,7 @@ public class CustomerReviewController {
     }
 
     @PostMapping("/reviews/{reviewId}/report")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "customerReportReview", summary = "Report a public Review (FR-REV-11, PCR-003)",
             description = "A reason and optional details. Only a Review the Customer can see: ACTIVE and not by an "
@@ -149,6 +157,7 @@ public class CustomerReviewController {
     }
 
     @PostMapping("/reviews/{reviewId}/block-author")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
     @Operation(operationId = "customerBlockReviewAuthor", summary = "Block the author of a Review (PCR-014)",
             description = "The Customer then sees no Review by that User, on any Venue. Nobody else is affected and "
                     + "the author is never told. Blocking a User already blocked answers the same block. Your own "
@@ -161,6 +170,7 @@ public class CustomerReviewController {
     }
 
     @GetMapping("/blocked-users")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
     @Operation(operationId = "customerListBlockedUsers", summary = "The Users I blocked (PCR-014 item 5)",
             description = "Blocks in force, newest first, cursor paging; current username only.")
     @ApiError(status = 400, codes = ApiErrorCode.VALIDATION_FAILED)
@@ -174,6 +184,7 @@ public class CustomerReviewController {
     }
 
     @PostMapping("/blocked-users/{blockId}/unblock")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "customerUnblockUser", summary = "Unblock a User (PCR-014 item 5)",
             description = "The blocked User's Reviews are shown again. A block already lifted, or not yours, changes "
