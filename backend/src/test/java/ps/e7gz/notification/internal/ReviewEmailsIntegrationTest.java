@@ -99,13 +99,18 @@ class ReviewEmailsIntegrationTest extends IntegrationTest {
                 .param("author", author).query(String.class).list();
     }
 
-    /** Test setup only: moves the author's cooldown after a removal 31 days into the past, triggers off. */
+    /**
+     * Test setup only: moves the author's cooldown after a removal 31 days into the past, triggers off. In UTC, like the
+     * app's own connections: this one takes the JVM's zone, where 30 days across a clock change are not 720 hours, and
+     * ck_review_cooldown_window would refuse the row.
+     */
     private static void cooldownPassed(UUID author) {
         JdbcClient.create(new SimpleDriverDataSource(new Driver(), PostgresTestContainer.jdbcUrl(DATABASE), MIGRATOR,
                 MIGRATOR)).sql("""
                 DO $t$
                 BEGIN
                  SET LOCAL session_replication_role = replica;
+                 SET LOCAL TIME ZONE 'UTC';
                  UPDATE review.review_cooldown
                     SET removed_at = removed_at - interval '31 days', cooldown_until = cooldown_until - interval '31 days'
                   WHERE user_id = '%s';
