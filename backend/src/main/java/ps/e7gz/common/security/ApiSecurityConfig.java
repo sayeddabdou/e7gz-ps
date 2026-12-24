@@ -9,6 +9,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -32,6 +35,7 @@ import ps.e7gz.common.web.SecurityErrorHandlers;
  * <ul>
  *   <li>Public operations (registration, phone OTP, login, refresh, logout, public discovery) need no token, and a
  *       Bearer header sent to them is ignored - an expired access token must not stop the refresh that replaces it.</li>
+ *   <li>{@link #GUEST_OR_CUSTOMER_GETS} need no token either, but one that is sent is checked like anywhere else.</li>
  *   <li>Every other route needs a valid access JWT (HS512, {@link AccessTokenConfig}) whose subject is still active
  *       in the database ({@link SubjectJwtAuthenticationConverter}); otherwise 401 {@code UNAUTHENTICATED}.</li>
  *   <li>Each route group accepts only its own identity type ({@code typ}): a valid token of another type is 403
@@ -74,6 +78,13 @@ public class ApiSecurityConfig {
             "/api/v1/customer/venues/*",
             "/api/v1/customer/find-available"};
 
+    /**
+     * Readable by a guest, and by a signed-in Customer as themself: a Venue's Reviews leave out the authors the reader
+     * blocked (PCR-014; guests: PO decision 2 Dec 2026, E7-128). Not in {@link #PUBLIC_GETS}, where the token is
+     * ignored: an expired token must be 401, so the app refreshes it, not a guest read that shows blocked authors.
+     */
+    static final String[] GUEST_OR_CUSTOMER_GETS = {"/api/v1/customer/venues/*/reviews"};
+
     @Bean
     @Order(1)
     SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, SecurityErrorHandlers errors, JwtDecoder accessTokenDecoder,
@@ -92,6 +103,9 @@ public class ApiSecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.POST, PUBLIC_POSTS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_GETS).permitAll()
+                        .requestMatchers(HttpMethod.GET, GUEST_OR_CUSTOMER_GETS).access(AuthorizationManagers.anyOf(
+                                AuthenticatedAuthorizationManager.anonymous(),
+                                AuthorityAuthorizationManager.hasAuthority(audience(AuthSubjectType.CUSTOMER))))
                         .requestMatchers("/api/v1/customer/**").hasAuthority(audience(AuthSubjectType.CUSTOMER))
                         .requestMatchers("/api/v1/venue/**").hasAuthority(audience(AuthSubjectType.VENUE))
                         .requestMatchers("/api/v1/admin/**").hasAuthority(audience(AuthSubjectType.ADMIN))

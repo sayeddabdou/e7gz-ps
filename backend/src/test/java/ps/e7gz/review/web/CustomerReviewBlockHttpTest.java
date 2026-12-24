@@ -75,6 +75,7 @@ class CustomerReviewBlockHttpTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.items[0].username").value(c.username()));
         http.list(a.id(), second, "").andExpect(jsonPath("$.data.items.length()").value(0));
         http.list(c.id(), first, "").andExpect(jsonPath("$.data.items.length()").value(2));
+        http.listAsGuest(first, "").andExpect(jsonPath("$.data.items.length()").value(2));     // E7-128: no blocks
         http.list(c.id(), second, "")
                 .andExpect(jsonPath("$.data.items.length()").value(1))
                 .andExpect(jsonPath("$.data.items[0].reviewId").value(bOnSecond.toString()));

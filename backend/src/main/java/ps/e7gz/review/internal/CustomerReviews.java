@@ -119,9 +119,9 @@ public class CustomerReviews {
     /**
      * {@code GET /customer/venues/{venueId}/reviews}: ACTIVE Reviews, newest first, with the current username only
      * (FR-REV-02), leaving out every Review whose author the reader blocked (PCR-014). The rating is untouched.
+     * {@code reader} is null for a guest, who sees them all (PO decision 2 Dec 2026, E7-128).
      */
     public ReviewPage<PublicReview> list(UUID reader, UUID venueId, String cursor, Integer limit) {
-        Objects.requireNonNull(reader, "reader");
         requireVenue(venueId);
         ReviewCursor after = ReviewCursor.decode(cursor);
         int size = limit == null ? DEFAULT_PAGE_SIZE : limit;

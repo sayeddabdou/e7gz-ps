@@ -245,6 +245,36 @@ class AccessTokenSecurityTest extends IntegrationTest {
                 .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotIn(401, 403));
     }
 
+    /**
+     * E7-128: a Venue's Review list is open to a guest, but a token that is sent is never ignored there. A silent guest
+     * read would show the Reviews of the authors the Customer blocked (PCR-014).
+     */
+    @Test
+    void theReviewListTakesAGuestButNeverIgnoresABadToken() throws Exception {
+        String reviews = "/api/v1/customer/venues/" + UUID.randomUUID() + "/reviews";
+        AccessTokens earlier = new AccessTokens(new NimbusJwtEncoder(new ImmutableSecret<>(accessTokenKey)),
+                Clock.offset(Clock.systemUTC(), Duration.ofMinutes(-16)));
+
+        // Past security: the unknown venue is the controller's 404, for a guest and for a Customer alike.
+        mvc.perform(get(reviews)).andExpect(status().isNotFound());
+        mvc.perform(get(reviews).header("Authorization",
+                "Bearer " + accessTokens.issue(AuthSubjectType.CUSTOMER, customerId))).andExpect(status().isNotFound());
+
+        for (String refused : new String[] {
+                earlier.issue(AuthSubjectType.CUSTOMER, customerId),                                      // expired
+                accessTokens.issue(AuthSubjectType.CUSTOMER, UUID.randomUUID()),                  // no such account
+                "not.a.jwt"}) {
+            mvc.perform(get(reviews).header("Authorization", "Bearer " + refused))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+        for (AuthSubjectType other : new AuthSubjectType[] {AuthSubjectType.VENUE, AuthSubjectType.ADMIN}) {
+            mvc.perform(get(reviews).header("Authorization", "Bearer " + accessTokens.issue(other, idOf(other))))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ helpers
 
     private ResultActions probe(AuthSubjectType route, String token) throws Exception {
