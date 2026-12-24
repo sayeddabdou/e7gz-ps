@@ -95,7 +95,8 @@ public class AdminReviewController {
 
     @PostMapping("/{reviewId}/hide")
     @Operation(operationId = "adminHideReview", summary = "ACTIVE → HIDDEN (Spec v5 section 49.4)",
-            description = "No longer public nor in the rating; notifies the author with the reason (REVIEW_HIDDEN).")
+            description = "No longer public nor in the rating; notifies the author, without the "
+                    + "reason (REVIEW_HIDDEN).")
     @ApiError(status = 400, codes = ApiErrorCode.VALIDATION_FAILED)
     @ApiError(status = 404, codes = ApiErrorCode.NOT_FOUND)
     @ApiError(status = 409, codes = ApiErrorCode.ADMIN_ACTION_NOT_ALLOWED)
@@ -122,7 +123,7 @@ public class AdminReviewController {
     @PostMapping("/{reviewId}/remove")
     @Operation(operationId = "adminRemoveReview", summary = "ACTIVE, HIDDEN or PENDING_MODERATION → REMOVED",
             description = "Terminal; starts the author's 30-day cooldown for this Venue (Spec v5 section 49.6); "
-                    + "notifies the author with the reason (REVIEW_REMOVED).")
+                    + "notifies the author, without the reason (REVIEW_REMOVED).")
     @ApiError(status = 400, codes = ApiErrorCode.VALIDATION_FAILED)
     @ApiError(status = 404, codes = ApiErrorCode.NOT_FOUND)
     @ApiError(status = 422, codes = ApiErrorCode.REVIEW_REMOVED_NOT_RESTORABLE)

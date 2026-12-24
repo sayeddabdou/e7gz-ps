@@ -94,6 +94,37 @@ class AdminReviewHttpTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.moderation[2].action").value("REMOVE"));
     }
 
+    /**
+     * E7-128 (PO decision 2 Dec 2026, FR-REV-10): the author hears that the Review was hidden or removed, never why.
+     * The params feed the in-app list, the push and the email alike; the Admin keeps the reason.
+     */
+    @Test
+    void theAuthorIsNeverToldTheReasonAndTheAdminStillSeesIt() throws Exception {
+        String reason = "Reason-" + UUID.randomUUID();
+        UUID review = http.reviewed(author.id(), venue, 4, "Good");
+        moderate(review, "hide", "{\"reason\":\"" + reason + "\"}").andExpect(status().isOk());
+        moderate(review, "remove", "{\"reason\":\"" + reason + "\"}").andExpect(status().isOk());
+
+        for (String code : new String[] {"REVIEW_HIDDEN", "REVIEW_REMOVED"}) {
+            assertThat(OWNER.sql("""
+                            SELECT (SELECT string_agg(k, ',' ORDER BY k) FROM jsonb_object_keys(n.params) k)
+                              FROM notification.notification n WHERE n.recipient_id = :u AND n.code = :c""")
+                    .param("u", author.id()).param("c", code).query(String.class).single())
+                    .as(code).isEqualTo("reviewId,venueId");
+        }
+        assertThat(OWNER.sql("SELECT count(*) FROM technical.outbox_event WHERE payload::text LIKE '%' || :r || '%'")
+                .param("r", reason).query(Long.class).single()).isZero();
+        String inbox = mvc.perform(get("/api/v1/customer/notifications")
+                        .header("Authorization", http.customer(author.id())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(inbox).contains("REVIEW_HIDDEN", "REVIEW_REMOVED").doesNotContain(reason);
+
+        mvc.perform(get("/api/v1/admin/reviews/{id}", review).header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.moderation[0].reason").value(reason))
+                .andExpect(jsonPath("$.data.moderation[1].reason").value(reason));
+    }
+
     /** Section 49.4: REMOVED is terminal; any other action from the wrong state is ADMIN_ACTION_NOT_ALLOWED. */
     @Test
     void aRemovedReviewIsNeverRestoredAndWrongTransitionsAreRefused() throws Exception {

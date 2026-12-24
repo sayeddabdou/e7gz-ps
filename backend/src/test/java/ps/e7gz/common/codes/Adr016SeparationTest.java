@@ -36,15 +36,22 @@ class Adr016SeparationTest {
         assertThat(ApiErrorCode.class.getPackageName()).isEqualTo("ps.e7gz.common.error");
     }
 
+    /**
+     * One name is in two lists, and only that one: PCR-016 calls the reason of a booking that a deletion cancelled
+     * ACCOUNT_DELETED, which PCR-002 already made the API refusal of that account. Reason codes come only from the
+     * product documents (CLAUDE.md section 1), so the name stands; the types, and so the two meanings, stay separate.
+     */
     @Test
-    void noTokenBelongsToTwoOfTheThree() {
-        for (int i = 0; i < THREE.size(); i++) {
-            for (int j = i + 1; j < THREE.size(); j++) {
-                Set<String> shared = new TreeSet<>(ClosedValueContract.names(THREE.get(i)));
-                shared.retainAll(ClosedValueContract.names(THREE.get(j)));
-                assertThat(shared).as(THREE.get(i).getSimpleName() + " / " + THREE.get(j).getSimpleName()).isEmpty();
-            }
-        }
+    void noTokenBelongsToTwoOfTheThreeExceptAccountDeleted() {
+        assertThat(shared(BookingTerminalReason.class, BookingEventType.class)).isEmpty();
+        assertThat(shared(BookingEventType.class, ApiErrorCode.class)).isEmpty();
+        assertThat(shared(BookingTerminalReason.class, ApiErrorCode.class)).containsExactly("ACCOUNT_DELETED");
+    }
+
+    private static Set<String> shared(Class<? extends Enum<?>> one, Class<? extends Enum<?>> other) {
+        Set<String> shared = new TreeSet<>(ClosedValueContract.names(one));
+        shared.retainAll(ClosedValueContract.names(other));
+        return shared;
     }
 
     @Test

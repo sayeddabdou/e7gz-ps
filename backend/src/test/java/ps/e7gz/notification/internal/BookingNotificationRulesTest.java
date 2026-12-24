@@ -77,6 +77,10 @@ class BookingNotificationRulesTest extends IntegrationTest {
         assertThat(plan(IntegrationEvents.BOOKING_CANCELLED, Map.of("terminalReason", "USER_BANNED")))
                 .isEqualTo(new Plan(List.of(new Send(Recipient.CUSTOMER, "BOOKING_CANCELLED_BAN"),
                         new Send(Recipient.VENUE, "VENUE_BOOKING_AUTO_CANCELLED")), Optional.empty()));
+        // E7-127 (PCR-016 item 4): a deleted account's cancellation tells the Venue as a Ban's does, and nobody else
+        assertThat(plan(IntegrationEvents.BOOKING_CANCELLED, Map.of("terminalReason", "ACCOUNT_DELETED")))
+                .isEqualTo(new Plan(List.of(new Send(Recipient.VENUE, "VENUE_BOOKING_AUTO_CANCELLED")),
+                        Optional.empty()));
     }
 
     private static final List<String> CAUSES = List.of(IntegrationEvents.CAUSE_CASCADE,

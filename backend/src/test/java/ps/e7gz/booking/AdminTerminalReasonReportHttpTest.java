@@ -106,6 +106,22 @@ class AdminTerminalReasonReportHttpTest extends IntegrationTest {
         assertThat(reason(data, "VENUE_CLOSURE")).as("a reason nobody produced").isEqualTo("VENUE VENUE 0 0.00");
     }
 
+    /** PCR-016 item 5 (E7-127): a deleted account's cancellation counts with a Ban's, under PLATFORM. */
+    @Test
+    void anAccountDeletionCountsUnderThePlatformCause() throws Exception {
+        ReportSeed.Venue venue = ReportSeed.venue("Report Venue C");
+        booking(venue, "ONLINE", "CANCELLED", "ACCOUNT_DELETED", "2047-05-10");
+        booking(venue, "ONLINE", "COMPLETED", null, "2047-05-10");
+
+        JsonNode data = report("?from=2047-05-01&to=2047-05-31&venueId=" + venue.id());
+
+        assertThat(reason(data, "ACCOUNT_DELETED")).isEqualTo("TRUST_ACCOUNT PLATFORM 1 50.00");
+        assertThat(causes(data)).containsExactly("CUSTOMER 0 0.00", "VENUE 0 0.00", "OPERATIONAL 0 0.00",
+                "PLATFORM 1 50.00");
+        assertRate(data.path("operationallyCausedRate"), 1, 2, "50.00");
+        assertThat(data.path("unreasoned").asLong()).isZero();
+    }
+
     @Test
     void oneVenueCountsOnlyItsOwnBookings() throws Exception {
         JsonNode data = report(MARCH + "&venueId=" + venueA.id());

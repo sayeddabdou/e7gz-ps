@@ -236,6 +236,19 @@ class MigrationSafetyTest {
                 SELECT count(*) FROM review.review_author_block
                  WHERE customer_user_id = '5afe0000-0000-4000-8000-000000000241' AND unblocked_at IS NULL"""))
                 .as("one block is still open").isEqualTo(1L);
+        // v1.1.49 (E7-127, PCR-016): a booking the account deletion cancelled keeps its reason in all three lists - the
+        // booking, its history and its fee decision - through every later migration.
+        assertThat(count("""
+                SELECT (SELECT count(*) FROM booking.booking
+                         WHERE id = '5afe0000-0000-4000-8000-000000000491' AND status = 'CANCELLED'
+                           AND terminal_reason = 'ACCOUNT_DELETED' AND fee_treatment = 'NOT_APPLICABLE')
+                     + (SELECT count(*) FROM booking.booking_history
+                         WHERE booking_id = '5afe0000-0000-4000-8000-000000000491'
+                           AND terminal_reason = 'ACCOUNT_DELETED')
+                     + (SELECT count(*) FROM loyalty.booking_fee_refund
+                         WHERE booking_id = '5afe0000-0000-4000-8000-000000000491'
+                           AND terminal_reason = 'ACCOUNT_DELETED' AND treatment = 'NOT_APPLICABLE' AND amount = 0)"""))
+                .as("the seeded ACCOUNT_DELETED cancellation survived every later migration").isEqualTo(3L);
     }
 
     private static long count(String sql) throws SQLException {

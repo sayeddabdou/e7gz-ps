@@ -100,7 +100,7 @@ class BookingFeeNonZeroIntegrationTest extends IntegrationTest {
 
     @ParameterizedTest
     @EnumSource(value = BookingTerminalReason.class, mode = EnumSource.Mode.EXCLUDE,
-            names = {"CUSTOMER_CANCELLED", "USER_BANNED", "VENUE_CANCELLED_MANUAL_BOOKING",
+            names = {"CUSTOMER_CANCELLED", "USER_BANNED", "ACCOUNT_DELETED", "VENUE_CANCELLED_MANUAL_BOOKING",
                      "ADMIN_CANCELLED", "ADMIN_CORRECTION", "ADMIN_NO_SHOW_REVERSAL"})
     void anOperationalReasonRefundsTheWholeFee(BookingTerminalReason reason) {
         // FR-PTS-14, FR-PTS-15 (FR-PTS-17 for the Late Confirm decline and timeout): a full refund, whenever it ends
@@ -189,6 +189,28 @@ class BookingFeeNonZeroIntegrationTest extends IntegrationTest {
                 assertThat(credit.amount()).isEqualTo(Money.of(FEE));
                 assertThat(credit.bookingId()).isEqualTo(booking.bookingId());
             });
+        } finally {
+            walletSwitch(admin, false);
+        }
+    }
+
+    @Test
+    void anAccountDeletionRefundsNothingNotEvenACollectedFee() {
+        // PCR-016 item 3: no refund, no charge and no ledger row - five minutes after creation a Ban would refund it all
+        UUID admin = Fixtures.anAdmin().create().id();
+        walletSwitch(admin, true);
+        try {
+            Planted booking = plant(BookingTerminalReason.ACCOUNT_DELETED, Duration.ofMinutes(5),
+                    BookingFeeNonZeroIntegrationTest::recordReceiptAsTheSettlementAdapter);
+            BigDecimal before = walletBalance(booking.customerId());
+
+            UUID refund = decide(booking);
+
+            assertThat(refund(refund)).isEqualTo(new Refund("NOT_APPLICABLE", "ACCOUNT_DELETED",
+                    new BigDecimal(FEE), ZERO));
+            assertThat(walletBalance(booking.customerId())).isEqualByComparingTo(before);
+            assertThat(VenueAnswerDb.count("loyalty.wallet_transaction WHERE booking_id = :id", booking.bookingId()))
+                    .isZero();
         } finally {
             walletSwitch(admin, false);
         }

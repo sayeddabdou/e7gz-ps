@@ -138,6 +138,9 @@ final class BookingNotificationRules {
             // §52.5 "Booking Auto Cancelled" to the venue - a system cancellation of one of its bookings
             Map.entry(BookingTerminalReason.USER_BANNED,
                     plan(customer("BOOKING_CANCELLED_BAN"), venue("VENUE_BOOKING_AUTO_CANCELLED"))),
+            // E7-127 (PCR-016 item 4): the venue gets what a Ban's cancellation sends it; the customer deleted the account
+            // and gets nothing
+            Map.entry(BookingTerminalReason.ACCOUNT_DELETED, plan(venue("VENUE_BOOKING_AUTO_CANCELLED"))),
             // E7-83 (FR-OPS-38, Spec v5 section 44.3: "the Customer receives an emergency-related notification"): §52.2
             // operational causes, the customer only - the catalogue sends these two codes to the CUSTOMER alone. A
             // response timer's two reasons share one code; no venue non-response blame is told to anyone

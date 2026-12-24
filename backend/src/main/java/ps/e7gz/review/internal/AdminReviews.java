@@ -5,7 +5,6 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,8 +38,9 @@ import ps.e7gz.venue.api.VenueDiscovery;
  * in the Admin command scope) with a mandatory reason. The database writes the status, the moderation event, the audit,
  * the cooldown of a REMOVE, the rating and the {@code ReviewModerated} outbox event; the author's notification is
  * written here, in the same transaction: APPROVE {@code REVIEW_APPROVED}, HIDE {@code REVIEW_HIDDEN} and REMOVE
- * {@code REVIEW_REMOVED} with the reason (section 49.9); RESTORE has none (section 49.9 does not list it). Any action
- * on a REMOVED Review is {@code REVIEW_REMOVED_NOT_RESTORABLE} (terminal); any other action its state does not allow is
+ * {@code REVIEW_REMOVED}, never with the reason (FR-REV-10 "where appropriate": the PO decided on 2 Dec 2026 that it is
+ * not, E7-128); RESTORE has none (section 49.9 does not list it). Any action on a REMOVED
+ * Review is {@code REVIEW_REMOVED_NOT_RESTORABLE} (terminal); any other action its state does not allow is
  * {@code ADMIN_ACTION_NOT_ALLOWED}.
  *
  * <p>A Report is resolved once, with a mandatory note, through {@code review.resolve_report}; the linked moderation
@@ -152,7 +152,7 @@ public class AdminReviews {
             UUID event = context.jdbc().sql("SELECT review.moderate(:review, :action, :reason)")
                     .param("review", reviewId).param("action", action.name()).param("reason", why)
                     .query(UUID.class).single();
-            notifyAuthor(context, now, action, why);
+            notifyAuthor(context, now, action);
             return context.jdbc().sql("""
                             SELECT id, review_id, action, previous_status, new_status, admin_id, reason, occurred_at
                               FROM review.review_moderation_event WHERE id = :id""")
@@ -170,7 +170,7 @@ public class AdminReviews {
         };
     }
 
-    private void notifyAuthor(CommandContext context, ReviewRow review, ReviewModerationAction action, String reason) {
+    private void notifyAuthor(CommandContext context, ReviewRow review, ReviewModerationAction action) {
         String code = switch (action) {
             case APPROVE -> "REVIEW_APPROVED";
             case HIDE -> "REVIEW_HIDDEN";
@@ -180,14 +180,8 @@ public class AdminReviews {
         if (code == null) {
             return;
         }
-        Map<String, Object> params = new LinkedHashMap<>();
-        params.put("reviewId", review.id().toString());
-        params.put("venueId", review.venueId().toString());
-        if (action != ReviewModerationAction.APPROVE) {
-            params.put("reason", reason);                                       // section 49.9 "where appropriate"
-        }
-        notifications.notify(context, NotificationRequest.of(code, NotificationRecipientType.CUSTOMER,
-                review.userId(), params));
+        notifications.notify(context, NotificationRequest.of(code, NotificationRecipientType.CUSTOMER, review.userId(),
+                Map.of("reviewId", review.id().toString(), "venueId", review.venueId().toString())));
     }
 
     // ------------------------------------------------------------------------------------------------ reports

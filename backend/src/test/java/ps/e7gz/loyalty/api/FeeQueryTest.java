@@ -64,11 +64,12 @@ class FeeQueryTest {
     }
 
     @Test
-    void aManualBookingCancellationIsNotApplicable() {
-        // FR-PTS-16: no customer fee exists
+    void aManualBookingCancellationAndAnAccountDeletionAreNotApplicable() {
+        // FR-PTS-16: no customer fee exists; PCR-016 item 3: no refund, no charge and no ledger row
         assertThat(Arrays.stream(BookingTerminalReason.values())
                 .filter(reason -> FeeQuery.feeTreatmentFor(reason) == FeeTreatment.NOT_APPLICABLE))
-                .containsExactly(BookingTerminalReason.VENUE_CANCELLED_MANUAL_BOOKING);
+                .containsExactlyInAnyOrder(BookingTerminalReason.VENUE_CANCELLED_MANUAL_BOOKING,
+                        BookingTerminalReason.ACCOUNT_DELETED);
     }
 
     @Test

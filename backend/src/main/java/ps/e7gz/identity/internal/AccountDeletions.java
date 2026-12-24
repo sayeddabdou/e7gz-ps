@@ -25,28 +25,32 @@ import ps.e7gz.common.correlation.CorrelationId;
 import ps.e7gz.common.error.ApiErrorCode;
 import ps.e7gz.common.error.ApiException;
 import ps.e7gz.common.persistence.DataSourceConfig;
+import ps.e7gz.identity.api.AccountDeletionBookings;
 import ps.e7gz.identity.api.AccountDeletionTournaments;
 import ps.e7gz.loyalty.api.LoyaltyBalances;
 import ps.e7gz.notification.api.CustomerPushDevices;
 
 /**
- * Account deletion, O19 (E7-103, S7-E2; PCR-002, PCR-015, ADR-024, arch 10 section 5.4, FR-ACC-10, FR-TRN-26).
+ * Account deletion, O19 (E7-103, S7-E2; E7-127; PCR-002, PCR-015, PCR-016, ADR-024, arch 10 section 5.4, FR-ACC-10,
+ * FR-TRN-26).
  * <ul>
  *   <li>The Customer asks: {@code iam.request_account_deletion} creates or reuses the one open request and audits it.
  *       It blanks nothing and ends no session. The answer carries the Wallet and Points balances that deletion loses
  *       (PCR-015 items 1-2).</li>
  *   <li>The Platform Admin completes it: one Admin command that names the User in its lock set
- *       ({@code admin.begin_command} then also locks the User's live Tournaments) and runs, in this order,
+ *       ({@code admin.begin_command} then also locks the User's Bookings and live Tournaments) and runs, in this order,
  *       {@code iam.anonymise_user} - PII blanked, phone {@code anonymised:<id>}, refresh tokens revoked, Reviews
- *       REMOVED with the rating refreshed, the open request completed and linked, all audited -, the Tournament side
- *       ({@link AccountDeletionTournaments}: JOINED and BAN-only rows become INELIGIBLE/ACCOUNT_DELETED) and the push
- *       devices ({@link CustomerPushDevices#revokeAll}, PO decision 24 Oct 2026). The deferred database checks refuse
- *       the commit if any part is missing. Java never calls {@code iam.complete_account_deletion_request}: the
- *       anonymisation does it.</li>
+ *       REMOVED with the rating refreshed, the open request completed and linked, all audited -, the Booking side
+ *       ({@link AccountDeletionBookings}, PCR-016: every open Online Booking becomes CANCELLED/ACCOUNT_DELETED, a
+ *       started one continues), the Tournament side ({@link AccountDeletionTournaments}: JOINED and BAN-only rows
+ *       become INELIGIBLE/ACCOUNT_DELETED) and the push devices ({@link CustomerPushDevices#revokeAll}, PO decision
+ *       24 Oct 2026). The deferred database checks refuse the commit if a part of the anonymisation or of the
+ *       Tournament side is missing. Java never calls {@code iam.complete_account_deletion_request}: the anonymisation
+ *       does it.</li>
  * </ul>
  * Nothing is deleted and no ledger row is written: bookings, ledgers and audit stay with the anonymised account
- * (PCR-015 item 3). A new registration on the same phone is a new account at zero (PCR-015 item 4); no fingerprint
- * of the old phone is kept (item 5).
+ * (PCR-015 item 3, PCR-016 item 3). A new registration on the same phone is a new account at zero (PCR-015 item 4); no
+ * fingerprint of the old phone is kept (item 5).
  */
 @Component
 public class AccountDeletions {
@@ -82,16 +86,18 @@ public class AccountDeletions {
 
     private final CommandRunner runner;
     private final LoyaltyBalances balances;
+    private final AccountDeletionBookings bookings;
     private final AccountDeletionTournaments tournaments;
     private final CustomerPushDevices pushDevices;
     private final JdbcClient app;
     private final JdbcClient admin;
 
-    AccountDeletions(CommandRunner runner, LoyaltyBalances balances, AccountDeletionTournaments tournaments,
-                     CustomerPushDevices pushDevices, DataSource appDataSource,
+    AccountDeletions(CommandRunner runner, LoyaltyBalances balances, AccountDeletionBookings bookings,
+                     AccountDeletionTournaments tournaments, CustomerPushDevices pushDevices, DataSource appDataSource,
                      @Qualifier(DataSourceConfig.ADMIN_DATA_SOURCE) DataSource adminDataSource) {
         this.runner = runner;
         this.balances = balances;
+        this.bookings = bookings;
         this.tournaments = tournaments;
         this.pushDevices = pushDevices;
         this.app = JdbcClient.create(appDataSource);
@@ -147,6 +153,7 @@ public class AccountDeletions {
             requireActive(ctx, userId);
             UUID anonymisation = ctx.jdbc().sql("SELECT iam.anonymise_user(:user, :reason)")
                     .param("user", userId).param("reason", why).query(UUID.class).single();
+            bookings.accountDeleted(ctx, userId);
             tournaments.accountDeleted(ctx, userId);
             pushDevices.revokeAll(ctx, userId);
             UUID request = ctx.jdbc().sql("""

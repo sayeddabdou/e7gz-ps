@@ -159,9 +159,10 @@ class IdempotencyScopeTest {
                     "post /api/v1/admin/reviews/{reviewId}/approve", "post /api/v1/admin/reviews/{reviewId}/hide",
                     "post /api/v1/admin/reviews/{reviewId}/restore", "post /api/v1/admin/reviews/{reviewId}/remove",
                     "post /api/v1/admin/review-reports/{reportId}/resolve")),
-            Map.entry("account deletion (E7-103, PCR-002: no booking, commitment, money or points move - the "
-                    + "balances are lost, no ledger row is written; a repeated request returns the same one, a "
-                    + "repeated anonymisation is ACCOUNT_DELETED)", List.of(
+            Map.entry("account deletion (E7-103, PCR-002: the balances are lost, no ledger row is written; a repeated "
+                    + "request returns the same one, a repeated anonymisation is ACCOUNT_DELETED and moves nothing. "
+                    + "E7-127, PCR-016: the anonymisation also cancels the open bookings, on the route as Sprint 7's "
+                    + "contract kept it)", List.of(
                     "post /api/v1/customer/account/deletion-request",
                     "post /api/v1/admin/users/{userId}/anonymise")));
 
