@@ -331,8 +331,10 @@ class ManualActiveCancelProvenanceTest extends IntegrationTest {
     /**
      * The guard's whole decision table, V1's copy against the migrated one, on scratch rows (the guard function only,
      * as {@code test_behaviour_v127.sh} does): every from x to x reason (or none) x source, once with startAt/endAt in
-     * the future and once in the past. The only answer that changes is ACTIVE -> CANCELLED /
-     * VENUE_CANCELLED_MANUAL_BOOKING / MANUAL; ONLINE stays refused.
+     * the future and once in the past. The answers that change are ACTIVE -> CANCELLED /
+     * VENUE_CANCELLED_MANUAL_BOOKING / MANUAL (ONLINE stays refused) and, since v1.1.49 (E7-127, PCR-016 item 1), the
+     * four ONLINE transitions to CANCELLED / ACCOUNT_DELETED: a CONFIRMED booking only before its start, an ACTIVE or a
+     * Manual one never.
      */
     @Test
     void everyOtherTransitionGivesTheV1Answer() throws Exception {
@@ -366,11 +368,18 @@ class ManualActiveCancelProvenanceTest extends IntegrationTest {
             }
         }
 
-        // 9 statuses x 9 x (22 reasons + none) x 2 sources x 2 phases
-        assertThat(combinations).isEqualTo(9L * 9 * 23 * 2 * 2);
-        assertThat(changed).containsExactly(
+        // 9 statuses x 9 x (23 reasons + none) x 2 sources x 2 phases
+        assertThat(combinations).isEqualTo(9L * 9 * 24 * 2 * 2);
+        assertThat(changed).containsExactlyInAnyOrder(
                 "future ACTIVE->CANCELLED VENUE_CANCELLED_MANUAL_BOOKING MANUAL v1=false now=true",
-                "past ACTIVE->CANCELLED VENUE_CANCELLED_MANUAL_BOOKING MANUAL v1=false now=true");
+                "past ACTIVE->CANCELLED VENUE_CANCELLED_MANUAL_BOOKING MANUAL v1=false now=true",
+                "future PENDING->CANCELLED ACCOUNT_DELETED ONLINE v1=false now=true",
+                "past PENDING->CANCELLED ACCOUNT_DELETED ONLINE v1=false now=true",
+                "future VENUE_RESPONSE_EXPIRED->CANCELLED ACCOUNT_DELETED ONLINE v1=false now=true",
+                "past VENUE_RESPONSE_EXPIRED->CANCELLED ACCOUNT_DELETED ONLINE v1=false now=true",
+                "future AWAITING_CUSTOMER_CONFIRMATION->CANCELLED ACCOUNT_DELETED ONLINE v1=false now=true",
+                "past AWAITING_CUSTOMER_CONFIRMATION->CANCELLED ACCOUNT_DELETED ONLINE v1=false now=true",
+                "future CONFIRMED->CANCELLED ACCOUNT_DELETED ONLINE v1=false now=true");
     }
 
     private static String resource(String name) throws IOException {

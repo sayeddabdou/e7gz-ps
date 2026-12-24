@@ -42,8 +42,8 @@ DECLARE
                             'RESOURCE_EMERGENCY_OUTAGE','VENUE_RESPONSE_INTERRUPTED_BY_EMERGENCY',
                             'RESOURCE_RESPONSE_INTERRUPTED_BY_EMERGENCY','LATE_CONFIRM_INTERRUPTED_BY_EMERGENCY',
                             'RESOURCE_OWNER_REVIEW_REQUIRED','VENUE_ACCOUNT_DISABLED',
-                            'SYSTEM_RESOURCE_STATE_INTEGRITY_ERROR','USER_BANNED','ADMIN_CANCELLED',
-                            'ADMIN_CORRECTION','ADMIN_NO_SHOW_REVERSAL'];
+                            'SYSTEM_RESOURCE_STATE_INTEGRITY_ERROR','USER_BANNED','ACCOUNT_DELETED',
+                            'ADMIN_CANCELLED','ADMIN_CORRECTION','ADMIN_NO_SHOW_REVERSAL'];
     phase text; v_start timestamptz; src text; f text; t text; r text;
 BEGIN
     -- Exactly the reasons the database accepts (ck_booking_terminal_reason_values), so a reason added later fails

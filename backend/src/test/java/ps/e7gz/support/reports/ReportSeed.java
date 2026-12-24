@@ -68,8 +68,8 @@ public final class ReportSeed {
     /**
      * {@code booking.booking} with the money arithmetic of its CHECKs (venue price = hourly x minutes / 60 at scale 2;
      * online carries a 5.00 Booking Fee, never revenue), starting 18:00 Cairo on {@code businessDate}. REJECTED and
-     * CANCELLED need {@code reason}; the fee treatment is the reason's (FR-PTS-15/16). Each online booking has its own
-     * Customer, so commitments never overlap.
+     * CANCELLED need {@code reason}; the fee treatment is the reason's (FR-PTS-15/16, PCR-016 item 3). Each online
+     * booking has its own Customer, so commitments never overlap.
      */
     public static UUID booking(Venue venue, Activity activity, String source, String status, String reason,
                                String businessDate, int minutes, String hourly) {
@@ -83,7 +83,7 @@ public final class ReportSeed {
         BigDecimal fee = online ? new BigDecimal("5.00") : new BigDecimal("0.00");
         boolean playStation = activity == Activity.PLAYSTATION;
         String feeTreatment = reason == null ? null
-                : !online ? "NOT_APPLICABLE"
+                : !online || "ACCOUNT_DELETED".equals(reason) ? "NOT_APPLICABLE"
                 : Set.of("CUSTOMER_CANCELLED", "USER_BANNED").contains(reason) ? "CUSTOMER_POLICY" : "FULL_REFUND";
         PLANT.sql("""
                         INSERT INTO booking.booking (id, venue_id, resource_id, customer_id, source, status, activity,

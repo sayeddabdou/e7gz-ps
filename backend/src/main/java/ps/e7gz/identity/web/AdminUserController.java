@@ -101,11 +101,12 @@ public class AdminUserController {
     @Operation(operationId = "adminAnonymiseUser",
             summary = "Delete a customer's account: audited anonymisation, O19 (FR-ACC-10, FR-TRN-26)",
             description = "Blanks name, email and password, tombstones the phone, ends every session and push device, "
-                    + "removes the customer's Reviews from public view, makes every live Tournament participation "
-                    + "INELIGIBLE/ACCOUNT_DELETED and completes the open deletion request, if any (deletionRequestId; "
-                    + "null without one). Bookings, ledgers and audit are kept; the Wallet and Points are lost "
-                    + "(PCR-015). An account already deleted is ACCOUNT_DELETED: a client retrying after a lost answer "
-                    + "reads it as already done (no Idempotency-Key; ADR-015 scope).")
+                    + "removes the customer's Reviews from public view, cancels every open Online Booking with "
+                    + "terminalReason ACCOUNT_DELETED (PCR-016; one already started continues), makes every live "
+                    + "Tournament participation INELIGIBLE/ACCOUNT_DELETED and completes the open deletion request, if "
+                    + "any (deletionRequestId; null without one). Booking history, ledgers and audit are kept; the "
+                    + "Wallet and Points are lost (PCR-015). An account already deleted is ACCOUNT_DELETED: a client "
+                    + "retrying after a lost answer reads it as already done (no Idempotency-Key; ADR-015 scope).")
     @ApiError(status = 404, codes = ApiErrorCode.NOT_FOUND)
     @ApiError(status = 403, codes = ApiErrorCode.ACCOUNT_DELETED)
     public DataResponse<AdminUserAnonymisation> anonymise(@PathVariable UUID userId,
