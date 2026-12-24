@@ -627,6 +627,15 @@ public final class BookingFlows {
                 .isEqualTo(BookingStatus.CANCELLED);
     }
 
+    /** E7-99: a Platform Admin ends the booking through the real command: ACTIVE is terminated, any other cancelled. */
+    public void adminEnds(UUID adminId, Booking booking) {
+        AdminBookingRemediations.Action action = VenueAnswerDb.booking(booking.bookingId()).status().equals("ACTIVE")
+                ? AdminBookingRemediations.Action.TERMINATE_ACTIVE : AdminBookingRemediations.Action.CANCEL;
+        assertThat(context.getBean(AdminBookingRemediations.class)
+                .end(adminId, booking.bookingId(), action, "test remediation", true).booking().status())
+                .isEqualTo(BookingStatus.CANCELLED);
+    }
+
     /** Gives the venue account the Owner Password {@link #OWNER_PIN}, unless it already has one. */
     public void ownerPin(UUID venueAccountId) {
         OnlineBookingWorld.OWNER.sql("""

@@ -46,6 +46,14 @@ final class AttendanceEvents {
                 payload);
     }
 
+    /** {@code AttendanceResolved} of an ACTIVE booking ended early, marked {@code interrupted} (E7-99). */
+    static NewOutboxEvent interrupted(Booking booking, AttendanceResult result) {
+        NewOutboxEvent resolved = resolved(booking, result);
+        Map<String, Object> payload = new LinkedHashMap<>(resolved.payload());
+        payload.put(IntegrationEvents.INTERRUPTED, true);
+        return new NewOutboxEvent(resolved.eventType(), resolved.aggregateType(), resolved.aggregateId(), payload);
+    }
+
     private static Map<String, Object> base(Booking booking) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("bookingId", booking.bookingId());

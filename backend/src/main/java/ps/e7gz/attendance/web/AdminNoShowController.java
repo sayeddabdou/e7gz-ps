@@ -1,4 +1,4 @@
-package ps.e7gz.trust.web;
+package ps.e7gz.attendance.web;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,19 +18,21 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import ps.e7gz.attendance.internal.NoShowRecords;
 import ps.e7gz.common.codes.BanConsequenceType;
 import ps.e7gz.common.codes.BanInstanceStatus;
 import ps.e7gz.common.error.ApiErrorCode;
 import ps.e7gz.common.web.ApiError;
 import ps.e7gz.common.web.DataResponse;
-import ps.e7gz.common.web.NotImplementedYet;
 import ps.e7gz.common.web.OpenApiConfig;
 import ps.e7gz.common.web.PageView;
+import ps.e7gz.common.web.ResponseMetaFactory;
+import ps.e7gz.trust.api.NoShowPenalties;
 
 /**
  * Platform Admin No-show Records (arch 09 §5 {@code GET /admin/no-shows}; FR-ADM-07, Product v5.0 §51.7). Sprint 7
- * contract (E7-98): a stub answering 501 until E7-99 implements it. Reversing a no-show stays on the attendance routes
- * (E7-70). Admin DTOs only (arch 09 §1.1).
+ * contract (E7-98), implemented by E7-99 on {@link NoShowRecords}: Attendance owns the no-show record, and reversing one
+ * is {@link AdminAttendanceController}'s (E7-70). Admin DTOs only (arch 09 §1.1).
  */
 @RestController
 @RequestMapping("/api/v1/admin/no-shows")
@@ -38,6 +40,14 @@ import ps.e7gz.common.web.PageView;
 @SecurityRequirement(name = OpenApiConfig.BEARER)
 @Validated
 public class AdminNoShowController {
+
+    private final NoShowRecords records;
+    private final ResponseMetaFactory meta;
+
+    AdminNoShowController(NoShowRecords records, ResponseMetaFactory meta) {
+        this.records = records;
+        this.meta = meta;
+    }
 
     @GetMapping
     @Operation(operationId = "adminListNoShows",
@@ -53,7 +63,9 @@ public class AdminNoShowController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) @Min(1) @Max(100) Integer limit) {
-        throw NotImplementedYet.stub();
+        NoShowRecords.Page page = records.list(userId, venueId, from, to, cursor, limit);
+        return meta.data(new PageView<>(page.items().stream().map(AdminNoShowRecord::of).toList(),
+                page.nextCursor()));
     }
 
     @Schema(name = "AdminNoShowRecord")
@@ -66,9 +78,10 @@ public class AdminNoShowController {
             @NotNull @Schema(example = "Room 3") String resourceName,
             @NotNull @Schema(example = "2026-12-01") LocalDate businessDate,
             @NotNull Instant startAt,
-            @NotNull @Schema(description = "When the venue recorded the no-show.") Instant recordedAt,
+            @NotNull @Schema(description = "When the no-show was recorded.") Instant recordedAt,
             @NotNull @Schema(description = "Reversed by a Platform Admin (FR-ATT-12).") Boolean reversed,
-            @NotNull @Schema(description = "The customer's consecutive no-show count after this one.", example = "2")
+            @NotNull @Schema(description = "The customer's consecutive no-show count "
+                    + "after this one, with later corrections applied.", example = "2")
             Integer consecutiveCount,
             @NotNull @Schema(description = "The penalty stage after this one (FR-TRS-13).", example = "0")
             Integer penaltyStage,
@@ -77,6 +90,14 @@ public class AdminNoShowController {
                             + "it caused no ban.") BanConsequenceType penaltyResult,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true,
                     description = "The ban it caused; null when none.") @Valid AdminNoShowBan ban) {
+
+        static AdminNoShowRecord of(NoShowRecords.Item item) {
+            NoShowRecords.Row r = item.row();
+            NoShowPenalties.Penalty p = item.penalty();
+            return new AdminNoShowRecord(r.bookingId(), r.customerId(), item.username(), r.venueId(), r.venueName(),
+                    r.resourceName(), r.businessDate(), r.startAt(), r.recordedAt(), r.reversed(),
+                    p.consecutiveCount(), p.penaltyStage(), p.result(), AdminNoShowBan.of(p.ban()));
+        }
     }
 
     @Schema(name = "AdminNoShowBan")
@@ -85,5 +106,11 @@ public class AdminNoShowController {
             @NotNull BanInstanceStatus status,
             @NotNull Instant activatedAt,
             @NotNull Instant endsAt) {
+
+        /** {@code null} when the no-show caused no ban. */
+        static AdminNoShowBan of(NoShowPenalties.Ban ban) {
+            return ban == null ? null
+                    : new AdminNoShowBan(ban.banId(), ban.status(), ban.activatedAt(), ban.endsAt());
+        }
     }
 }

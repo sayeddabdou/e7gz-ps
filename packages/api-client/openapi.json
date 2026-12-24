@@ -500,6 +500,7 @@
             "type": "string"
           },
           "phone": {
+            "description": "Absent for an anonymised account (FR-ACC-10).",
             "example": "+201001234567",
             "type": "string"
           },
@@ -514,7 +515,6 @@
         },
         "required": [
           "fullName",
-          "phone",
           "userId",
           "username"
         ],
@@ -527,7 +527,15 @@
             "type": "string"
           },
           "attendanceResult": {
-            "$ref": "#/components/schemas/AttendanceResult"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null until the attendance is resolved (FR-ATT-07)."
           },
           "bookingFee": {
             "$ref": "#/components/schemas/Money",
@@ -575,7 +583,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set once the booking ends with a reason."
+            "description": "Set once the booking ends with a reason. For ADMIN_CORRECTION the fee is refunded only when a service failure was established (FRS §2.6)."
           },
           "history": {
             "items": {
@@ -1364,7 +1372,7 @@
             "type": "string"
           },
           "consecutiveCount": {
-            "description": "The customer's consecutive no-show count after this one.",
+            "description": "The customer's consecutive no-show count after this one, with later corrections applied.",
             "example": 2,
             "format": "int32",
             "type": "integer"
@@ -1387,7 +1395,7 @@
             "type": "integer"
           },
           "recordedAt": {
-            "description": "When the venue recorded the no-show.",
+            "description": "When the no-show was recorded.",
             "format": "date-time",
             "type": "string"
           },
@@ -1435,62 +1443,6 @@
           "username",
           "venueId",
           "venueName"
-        ],
-        "type": "object"
-      },
-      "AdminNotification": {
-        "properties": {
-          "bookingId": {
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "code": {
-            "description": "An ADMIN_* notification_catalogue code; the app owns the text (ADR-021).",
-            "example": "ADMIN_EMERGENCY_DECLARED",
-            "type": "string"
-          },
-          "createdAt": {
-            "example": "2026-12-02T15:04:00Z",
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "example": "018f3c2a-7b1e-7c4d-9e0f-1a2b3c4d5e6f",
-            "format": "uuid",
-            "type": "string"
-          },
-          "params": {
-            "additionalProperties": {},
-            "description": "Machine values for the text; never prose.",
-            "type": "object"
-          },
-          "readAt": {
-            "example": "2026-12-02T15:05:00Z",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "tournamentId": {
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "bookingId",
-          "code",
-          "createdAt",
-          "id",
-          "params",
-          "readAt",
-          "tournamentId"
         ],
         "type": "object"
       },
@@ -2325,8 +2277,12 @@
             "type": "string"
           },
           "phone": {
+            "description": "null for an anonymised account (FR-ACC-10).",
             "example": "+201001234567",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "userId": {
             "format": "uuid",
@@ -7668,21 +7624,6 @@
         ],
         "type": "object"
       },
-      "DataResponsePageViewAdminNotification": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/PageViewAdminNotification"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/ResponseMeta"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ],
-        "type": "object"
-      },
       "DataResponsePageViewAdminOwnerReview": {
         "properties": {
           "data": {
@@ -8647,28 +8588,6 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/AdminNoShowRecord"
-            },
-            "type": "array"
-          },
-          "nextCursor": {
-            "example": "eyJvZmZzZXQiOjIwfQ",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor"
-        ],
-        "type": "object"
-      },
-      "PageViewAdminNotification": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AdminNotification"
             },
             "type": "array"
           },
@@ -20649,548 +20568,6 @@
         "summary": "Try again: send a dead-lettered notification delivery once more",
         "tags": [
           "admin-notification-deliveries"
-        ]
-      }
-    },
-    "/api/v1/admin/notifications": {
-      "get": {
-        "description": "Cursor paging (arch 09 §1.2). Implemented by E7-99.",
-        "operationId": "adminListNotifications",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "format": "int32",
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
-            "in": "header",
-            "name": "X-Correlation-Id",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataResponsePageViewAdminNotification"
-                }
-              }
-            },
-            "description": "OK",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "VALIDATION_FAILED"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: VALIDATION_FAILED",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "UNAUTHENTICATED"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: UNAUTHENTICATED",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "FORBIDDEN"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: FORBIDDEN",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "RATE_LIMITED"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: RATE_LIMITED",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnexpectedErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected failure: only the correlation ID, never a code or message.",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "My admin notifications, newest first (FR-NTF-10)",
-        "tags": [
-          "admin-notifications"
-        ]
-      }
-    },
-    "/api/v1/admin/notifications/{notificationId}/read": {
-      "post": {
-        "description": "Reading an already-read notification changes nothing (204). Implemented by E7-99.",
-        "operationId": "adminMarkNotificationRead",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "notificationId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
-            "in": "header",
-            "name": "X-Correlation-Id",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Accepted on every write; a replay returns the stored response (ADR-015).",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "VALIDATION_FAILED"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: VALIDATION_FAILED",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "UNAUTHENTICATED"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: UNAUTHENTICATED",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "FORBIDDEN"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: FORBIDDEN",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "NOT_FOUND"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: NOT_FOUND",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "RATE_LIMITED"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "code"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "error.code: RATE_LIMITED",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnexpectedErrorResponse"
-                }
-              }
-            },
-            "description": "Unexpected failure: only the correlation ID, never a code or message.",
-            "headers": {
-              "X-Correlation-Id": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Mark one notification as read",
-        "tags": [
-          "admin-notifications"
         ]
       }
     },

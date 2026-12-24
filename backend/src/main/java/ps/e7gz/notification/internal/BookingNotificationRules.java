@@ -84,6 +84,9 @@ final class BookingNotificationRules {
         return new Plan(Arrays.asList(sends), Optional.of(reminder));
     }
 
+    private static final Plan ADMIN_ENDED = plan(customer("BOOKING_CANCELLED"), customer("ADMIN_BOOKING_CHANGE"),
+            venue("VENUE_BOOKING_AUTO_CANCELLED"));
+
     /**
      * {@code BookingCancelled} by its {@code terminalReason}. A reason without an entry sends nothing: its producer task
      * adds it (E7-60 start-time revalidation, E7-80 emergency/owner-review/closure cascades, E7-113 hours change,
@@ -143,7 +146,12 @@ final class BookingNotificationRules {
             Map.entry(BookingTerminalReason.RESOURCE_RESPONSE_INTERRUPTED_BY_EMERGENCY,
                     plan(customer("BOOKING_RESPONSE_INTERRUPTED_BY_EMERGENCY"))),
             Map.entry(BookingTerminalReason.LATE_CONFIRM_INTERRUPTED_BY_EMERGENCY,
-                    plan(customer("LATE_CONFIRM_INTERRUPTED_BY_EMERGENCY"))));
+                    plan(customer("LATE_CONFIRM_INTERRUPTED_BY_EMERGENCY"))),
+            // E7-99 (PO decisions 24 Dec 2026): a Platform Admin ended an Online Booking. The customer gets both §52.2
+            // "Booking Cancelled" (In-App + Push) and §52.3 "Admin booking change" (In-App + Email), the venue §52.5
+            // "Booking Auto Cancelled". A Manual Booking gets nothing (cancelled(event))
+            Map.entry(BookingTerminalReason.ADMIN_CANCELLED, ADMIN_ENDED),
+            Map.entry(BookingTerminalReason.ADMIN_CORRECTION, ADMIN_ENDED));
 
     /** One entry per integration event this module turns into booking notifications. */
     static final Map<String, Function<OutboxEvent, Plan>> RULES = Map.ofEntries(
@@ -235,11 +243,14 @@ final class BookingNotificationRules {
 
     /**
      * {@code BookingCancelled}: the {@link #CANCELLED} plan of its reason. An hours change cancelling a Manual Booking
-     * notifies nobody (E7-113): there is no customer, and the venue made the change itself.
+     * notifies nobody (E7-113): there is no customer, and the venue made the change itself. Nor does a Platform Admin
+     * ending one (PO decision 24 Dec 2026, E7-99).
      */
     private static Plan cancelled(OutboxEvent event) {
         BookingTerminalReason reason = reason(event);
-        if (reason == BookingTerminalReason.VENUE_OPENING_HOURS_CHANGED && manual(event)) {
+        if (manual(event) && (reason == BookingTerminalReason.VENUE_OPENING_HOURS_CHANGED
+                || reason == BookingTerminalReason.ADMIN_CANCELLED
+                || reason == BookingTerminalReason.ADMIN_CORRECTION)) {
             return Plan.NONE;
         }
         String customerCode = operationalCustomerCode(reason, event.payload().path(IntegrationEvents.CANCEL_CAUSE)
@@ -275,11 +286,15 @@ final class BookingNotificationRules {
      * {@code AttendanceResolved} (E7-61) by the result and source its one producer, T5, writes: an Online Booking's
      * ATTENDANCE_UNCONFIRMED tells the customer; its ATTENDED (the points notification is E7-66's) and a Manual
      * Booking's NOT_APPLICABLE send nothing. Any other combination - a result a completion never resolves, a Manual
-     * Booking with Product attendance, an unknown {@code source} - is a producer defect, never silently dropped. A
-     * result resolved by a later producer (the ACTIVE interruptions) is added here by its own task.
+     * Booking with Product attendance, an unknown {@code source} - is a producer defect, never silently dropped. An
+     * ACTIVE booking ended early ({@code interrupted}) sends nothing whatever its result: it did not complete, and its
+     * {@code BookingCancelled} tells the customer (E7-99).
      */
     private static Plan attendanceResolved(OutboxEvent event) {
         String result = event.text("attendanceResult");
+        if (event.payload().path(IntegrationEvents.INTERRUPTED).asBoolean(false)) {
+            return Plan.NONE;
+        }
         JsonNode source = event.payload().path("source");
         boolean manual = !source.isMissingNode() && !source.isNull();
         if (manual && !"MANUAL".equals(source.asText(null))) {

@@ -268,11 +268,33 @@ class BookingNotificationRulesTest extends IntegrationTest {
                 Map.of("terminalReason", "VENUE_OPENING_HOURS_CHANGED", "source", "MANUAL")).isEmpty()).isTrue();
     }
 
-    /** A cancellation reason no task has wired yet sends nothing until its producer task adds it. */
+    /**
+     * E7-99 (PO decisions 24 Dec 2026): an Online Booking a Platform Admin ended tells its customer twice (In-App + Push,
+     * and In-App + Email) and its venue; a Manual Booking tells nobody.
+     */
     @Test
-    void aReasonNotWiredYetSendsNothingAndAMalformedOneIsAProducerDefect() {
-        assertThat(plan(IntegrationEvents.BOOKING_CANCELLED, Map.of("terminalReason", "ADMIN_CANCELLED")).isEmpty())
-                .isTrue();
+    void anAdminEndingABookingTellsTheCustomerAndTheVenueOfAnOnlineOne() {
+        for (String reason : List.of("ADMIN_CANCELLED", "ADMIN_CORRECTION")) {
+            assertThat(plan(IntegrationEvents.BOOKING_CANCELLED, Map.of("terminalReason", reason)).sends()).as(reason).containsExactly(
+                    new Send(Recipient.CUSTOMER, "BOOKING_CANCELLED"),
+                    new Send(Recipient.CUSTOMER, "ADMIN_BOOKING_CHANGE"),
+                    new Send(Recipient.VENUE, "VENUE_BOOKING_AUTO_CANCELLED"));
+            assertThat(plan(IntegrationEvents.BOOKING_CANCELLED, Map.of("terminalReason", reason, "source", "MANUAL")).isEmpty()).as(reason).isTrue();
+        }
+    }
+
+    /** E7-99: a session ended early did not complete, whatever its result; its BookingCancelled tells the customer. */
+    @Test
+    void anInterruptedSessionsAttendanceSendsNothing() {
+        for (String result : List.of("ATTENDED_INTERRUPTED", "ATTENDANCE_UNCONFIRMED", "NOT_APPLICABLE")) {
+            assertThat(plan(IntegrationEvents.ATTENDANCE_RESOLVED, Map.of("attendanceResult", result,
+                    IntegrationEvents.INTERRUPTED, true)).isEmpty()).as(result).isTrue();
+        }
+    }
+
+    /** Every reason BookingCancelled carries is wired since E7-99; an unknown one is refused, never dropped. */
+    @Test
+    void aMalformedReasonIsAProducerDefect() {
         assertThatThrownBy(() -> plan(IntegrationEvents.BOOKING_CANCELLED, Map.of("terminalReason", "NOPE")))
                 .isInstanceOf(PermanentDeliveryFailure.class);
         assertThatThrownBy(() -> plan(IntegrationEvents.BOOKING_REJECTED, Map.of("terminalReason", "CUSTOMER_CANCELLED")))
@@ -354,6 +376,9 @@ class BookingNotificationRulesTest extends IntegrationTest {
     void everyCodeHasItsPushCopy() {
         Map<Language, Properties> copy = new NotificationTemplates().all();
         List<Send> sends = new ArrayList<>(allSends());
+        sends.removeIf(send -> send.code().equals("ADMIN_BOOKING_CHANGE"));     // In-App + Email, no Push (§52.3)
+        assertThat(copy.get(Language.EN).getProperty("ADMIN_BOOKING_CHANGE.email.subject")).isNotBlank();
+        assertThat(copy.get(Language.EN).getProperty("ADMIN_BOOKING_CHANGE.email.body")).isNotBlank();
         sends.add(VenuePendingRequestExpiringHandler.SEND);
         sends.add(BookingStartsSoonHandler.SEND);
         for (Send send : sends) {

@@ -8,24 +8,33 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Map;
 import java.util.UUID;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import ps.e7gz.booking.internal.AdminBookingRemediations;
+import ps.e7gz.booking.internal.AdminBookingRemediations.Action;
+import ps.e7gz.booking.internal.AdminBookings;
 import ps.e7gz.booking.web.AdminBookingQueryController.AdminBookingDetail;
 import ps.e7gz.common.error.ApiErrorCode;
+import ps.e7gz.common.security.AuthenticatedSubject;
 import ps.e7gz.common.web.ApiError;
 import ps.e7gz.common.web.DataResponse;
-import ps.e7gz.common.web.NotImplementedYet;
 import ps.e7gz.common.web.OpenApiConfig;
+import ps.e7gz.common.web.ResponseMetaFactory;
+import ps.e7gz.messaging.api.Idempotency;
+import ps.e7gz.messaging.api.ResultAggregate;
+import ps.e7gz.messaging.api.StoredResponse;
 
 /**
  * Platform Admin booking remediation (arch 09 §5 {@code POST /admin/bookings/{id}/cancel} · {@code /terminate-active} ·
- * {@code /correct}; FRS §2.10 Platform Admin reserved actions, Product v5.0 §54.4). Sprint 7 contract (E7-98): stubs
- * answering 501 until E7-99 implements them. Which reason each route writes is a PO decision of 2 Dec 2026 (E7-98):
+ * {@code /correct}; FRS §2.10 Platform Admin reserved actions, Product v5.0 §54.4). Sprint 7 contract (E7-98),
+ * implemented by E7-99 on {@link AdminBookingRemediations}. Which reason each route writes is a PO decision of 2 Dec 2026 (E7-98):
  * the route decides it, the admin does not pick a code. Each needs a reason, is audited, and is in ADR-015's scope
  * (Idempotency-Key required). There is no admin booking-creation route (arch 09 §5).
  */
@@ -34,6 +43,23 @@ import ps.e7gz.common.web.OpenApiConfig;
 @Tag(name = "admin-bookings")
 @SecurityRequirement(name = OpenApiConfig.BEARER)
 public class AdminBookingRemediationController {
+
+    /** {@code technical.idempotency_record.endpoint} (arch 08 section 6). */
+    private static final String BASE = "POST /api/v1/admin/bookings/{bookingId}/";
+
+    private final AdminBookingRemediations remediations;
+    private final AdminBookings bookings;
+    private final Idempotency idempotency;
+    private final ResponseMetaFactory meta;
+
+    AdminBookingRemediationController(AdminBookingRemediations remediations, AdminBookings bookings,
+                                      Idempotency idempotency,
+                                      ResponseMetaFactory meta) {
+        this.remediations = remediations;
+        this.bookings = bookings;
+        this.idempotency = idempotency;
+        this.meta = meta;
+    }
 
     @PostMapping("/cancel")
     @Operation(operationId = "adminCancelBooking",
@@ -48,8 +74,9 @@ public class AdminBookingRemediationController {
     public DataResponse<AdminBookingDetail> cancel(
             @RequestHeader(OpenApiConfig.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @PathVariable UUID bookingId,
-            @Valid @RequestBody AdminBookingReasonRequest request) {
-        throw NotImplementedYet.stub();
+            @Valid @RequestBody AdminBookingReasonRequest request,
+            @AuthenticationPrincipal AuthenticatedSubject admin) {
+        return end(admin, bookingId, Action.CANCEL, "cancel", request.reason(), true, idempotencyKey, request);
     }
 
     @PostMapping("/terminate-active")
@@ -64,8 +91,10 @@ public class AdminBookingRemediationController {
     public DataResponse<AdminBookingDetail> terminateActive(
             @RequestHeader(OpenApiConfig.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @PathVariable UUID bookingId,
-            @Valid @RequestBody AdminBookingReasonRequest request) {
-        throw NotImplementedYet.stub();
+            @Valid @RequestBody AdminBookingReasonRequest request,
+            @AuthenticationPrincipal AuthenticatedSubject admin) {
+        return end(admin, bookingId, Action.TERMINATE_ACTIVE, "terminate-active", request.reason(), true,
+                idempotencyKey, request);
     }
 
     @PostMapping("/correct")
@@ -81,8 +110,23 @@ public class AdminBookingRemediationController {
     public DataResponse<AdminBookingDetail> correct(
             @RequestHeader(OpenApiConfig.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @PathVariable UUID bookingId,
-            @Valid @RequestBody AdminBookingCorrectRequest request) {
-        throw NotImplementedYet.stub();
+            @Valid @RequestBody AdminBookingCorrectRequest request,
+            @AuthenticationPrincipal AuthenticatedSubject admin) {
+        return end(admin, bookingId, Action.CORRECT, "correct", request.reason(), request.serviceFailure(),
+                idempotencyKey, request);
+    }
+
+    private DataResponse<AdminBookingDetail> end(AuthenticatedSubject admin, UUID bookingId, Action action,
+                                                 String route, String reason, boolean serviceFailure, UUID key,
+                                                 Object request) {
+        return meta.data(remediations.end(admin.id(), bookingId, action, reason, serviceFailure,
+                idempotency.request(admin, BASE + route, key, Map.of("bookingId", bookingId), request),
+                StoredResponse.of(AdminBookingDetail.class, 200,
+                        (AdminBookingDetail b) -> new ResultAggregate("BOOKING", b.bookingId()))
+                        .replayedThrough((context, stored) -> stored.customer() == null
+                                || bookings.customerPhoneShown(context, stored.customer().userId())
+                                ? stored : stored.withoutCustomerPhone()),
+                AdminBookingDetail::of).body());
     }
 
     @Schema(name = "AdminBookingReasonRequest")
