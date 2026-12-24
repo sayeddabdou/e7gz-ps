@@ -727,6 +727,67 @@ class MigrationFilesTest {
                 .doesNotContain("TRIGGER");
     }
 
+    /**
+     * v1.1.49 (E7-127, PCR-016): the migration is the model's own block, byte for byte; {@code ACCOUNT_DELETED} joins the
+     * three closed reason lists - V1's text plus that one value, in the migration and in the table model alike -, and
+     * the fee treatment, the Late Confirmation check and the transition guard are their previous definitions plus
+     * exactly the {@code ACCOUNT_DELETED} lines. No other object, no grant, no stored row.
+     */
+    @Test
+    void accountDeletedReasonMigrationIsTheModelsV1149Block() throws IOException {
+        String model = docs("E7GZ-PS-Database-v1.1.27-REVIEW-FIXES.dbm");
+        String open = "<genericsql name=\"v1_1_49_booking_reason_account_deleted\">\n\t<definition> <![CDATA[\n";
+        int start = model.indexOf(open);
+        assertThat(start).as("v1.1.49 block in the .dbm").isPositive();
+        String block = model.substring(start + open.length(), model.indexOf("]]> </definition>", start));
+        String migration = classpath("db/migration/V202612241200__booking_reason_account_deleted.sql");
+        assertThat(migration).isEqualTo(block);
+
+        String baseline = classpath("db/migration/V1__baseline.sql");
+        for (List<String> list : List.of(List.of("booking.booking", "ck_booking_terminal_reason_values"),
+                List.of("booking.booking_history", "ck_booking_history_terminal_reason_values"),
+                List.of("loyalty.booking_fee_refund", "ck_booking_fee_refund_terminal_reason"))) {
+            String table = list.get(0);
+            String check = "CONSTRAINT " + list.get(1) + " CHECK (";
+            int at = baseline.indexOf(check);
+            assertThat(at).as(check).isPositive();
+            String v1 = baseline.substring(at, baseline.indexOf(",\n", at));
+            String now = v1.replace("'USER_BANNED',", "'USER_BANNED','ACCOUNT_DELETED',");
+            assertThat(now).as("%s lists USER_BANNED once", list.get(1)).hasSize(v1.length() + "'ACCOUNT_DELETED',".length());
+            assertThat(migration).contains("ALTER TABLE " + table + " DROP CONSTRAINT " + list.get(1) + ";\n"
+                    + "ALTER TABLE " + table + " ADD " + now + ";\n");
+            assertThat(model).contains("<constraint name=\"" + list.get(1) + "\" type=\"ck-constr\" table=\"" + table
+                    + "\">\n\t\t\t<expression> <![CDATA[" + now.substring(check.length(), now.length() - 1)
+                    + "]]> </expression>");
+        }
+
+        assertAddedLinesOnly(baseline, migration,
+                "CREATE OR REPLACE FUNCTION booking.expected_fee_treatment(p_terminal_reason text)",
+                "    WHEN p_terminal_reason = 'ACCOUNT_DELETED' THEN 'NOT_APPLICABLE'\n");
+        assertAddedLinesOnly(baseline, migration,
+                "CREATE OR REPLACE FUNCTION booking.assert_late_confirmation_row(p_late_confirmation_id uuid)",
+                "                'ACCOUNT_DELETED',\n");
+        assertAddedLinesOnly(classpath("db/migration/V202610102240__manual_booking_active_cancel.sql"), migration,
+                "CREATE OR REPLACE FUNCTION booking.guard_booking_transition()",
+                "    OR (NEW.source='ONLINE' AND r='ACCOUNT_DELETED')  -- PCR-016: releases the resource and the commitment\n",
+                "    OR (NEW.source='ONLINE' AND r='ACCOUNT_DELETED')  -- PCR-016: no Late Confirm can follow\n",
+                "    OR (NEW.source='ONLINE' AND r='ACCOUNT_DELETED')  -- PCR-016: releases the hold and the commitment\n",
+                "    OR (NEW.source='ONLINE' AND r='ACCOUNT_DELETED')  -- PCR-016: before Start only (below)\n",
+                """
+                 -- PCR-016 item 1: account deletion cancels a CONFIRMED Booking only while now < startAt; a started one continues.
+                 IF OLD.status='CONFIRMED' AND NEW.status='CANCELLED' AND r='ACCOUNT_DELETED' AND now() >= OLD.start_at THEN
+                   RAISE EXCEPTION 'Account deletion cancels a CONFIRMED Booking only before Start Time';
+                 END IF;
+                """);
+
+        String sql = String.join("\n", migration.lines().filter(line -> !line.startsWith("--")).toList());
+        assertThat(sql.split("CREATE OR REPLACE FUNCTION", -1)).as("three functions redefined").hasSize(4);
+        assertThat(sql.split("ALTER TABLE", -1)).as("three lists, each dropped and added").hasSize(7);
+        assertThat(sql).doesNotContain("GRANT").doesNotContain("REVOKE").doesNotContain("TRIGGER ")
+                .doesNotContain("begin_command").doesNotContain("INSERT INTO").doesNotContain("DELETE FROM")
+                .doesNotContain("UPDATE booking.").doesNotContain("UPDATE loyalty.");
+    }
+
     private static void assertAddedLinesOnly(String earlier, String migration, String open, String... lines) {
         String migrated = function(migration, open);
         String stripped = migrated;

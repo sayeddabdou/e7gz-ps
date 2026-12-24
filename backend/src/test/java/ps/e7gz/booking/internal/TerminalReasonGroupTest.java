@@ -42,6 +42,7 @@ class TerminalReasonGroupTest {
         EXPECTED.put(BookingTerminalReason.VENUE_ACCOUNT_DISABLED, PLATFORM_SYSTEM);
         EXPECTED.put(BookingTerminalReason.SYSTEM_RESOURCE_STATE_INTEGRITY_ERROR, PLATFORM_SYSTEM);
         EXPECTED.put(BookingTerminalReason.USER_BANNED, TRUST_ACCOUNT);
+        EXPECTED.put(BookingTerminalReason.ACCOUNT_DELETED, TRUST_ACCOUNT); // PCR-016 items 3 and 5
         EXPECTED.put(BookingTerminalReason.ADMIN_CANCELLED, ADMIN);
         EXPECTED.put(BookingTerminalReason.ADMIN_CORRECTION, ADMIN);
         EXPECTED.put(BookingTerminalReason.ADMIN_NO_SHOW_REVERSAL, ADMIN);

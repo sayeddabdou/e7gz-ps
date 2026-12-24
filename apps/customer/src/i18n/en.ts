@@ -249,6 +249,7 @@ export const en = {
       VENUE_ACCOUNT_DISABLED: "Venue is temporarily unable to confirm this booking",
       SYSTEM_RESOURCE_STATE_INTEGRITY_ERROR: "Cancelled because the room state could not be verified.",
       USER_BANNED: "Cancelled because of an account restriction",
+      ACCOUNT_DELETED: "Cancelled because the account was deleted",
       ADMIN_CANCELLED: "Cancelled by platform support",
       ADMIN_CORRECTION: "Corrected by platform support",
       ADMIN_NO_SHOW_REVERSAL: "No-show reversed by platform support",

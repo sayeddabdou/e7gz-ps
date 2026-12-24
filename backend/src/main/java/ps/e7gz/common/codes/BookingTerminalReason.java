@@ -5,7 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /**
  * Reason of a terminal booking outcome (ADR-016; never a booking event or an API error code) - {@code
  * ck_booking_terminal_reason_values}, {@code ck_booking_history_terminal_reason_values}, {@code
- * ck_booking_fee_refund_terminal_reason}.
+ * ck_booking_fee_refund_terminal_reason}. {@code ACCOUNT_DELETED} (PCR-016: the deletion of the account cancelled the
+ * booking) has the name of the API refusal of that account; the two are separate types.
  */
 @Schema(enumAsRef = true)
 public enum BookingTerminalReason {
@@ -28,6 +29,7 @@ public enum BookingTerminalReason {
     VENUE_ACCOUNT_DISABLED,
     SYSTEM_RESOURCE_STATE_INTEGRITY_ERROR,
     USER_BANNED,
+    ACCOUNT_DELETED,
     ADMIN_CANCELLED,
     ADMIN_CORRECTION,
     ADMIN_NO_SHOW_REVERSAL
