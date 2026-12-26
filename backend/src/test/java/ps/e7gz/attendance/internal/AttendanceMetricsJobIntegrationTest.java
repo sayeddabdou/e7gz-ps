@@ -33,7 +33,7 @@ class AttendanceMetricsJobIntegrationTest extends IntegrationTest {
         reachedActive(venue, "ATTENDANCE_UNCONFIRMED", "2050-02-11");
         reachedActive(venue, "ATTENDED", "2050-02-25");
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        AttendanceMetrics metrics = new AttendanceMetrics(registry);
+        AttendanceMetrics metrics = new AttendanceMetrics(registry, Duration.ofMinutes(15));
         ZoneId cairo = ZoneId.of("Africa/Cairo");
         Clock clock = Clock.fixed(LocalDateTime.parse("2050-02-12T12:00").atZone(cairo).toInstant(), cairo);
 

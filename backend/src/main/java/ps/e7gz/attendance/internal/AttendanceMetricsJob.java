@@ -27,8 +27,9 @@ class AttendanceMetricsJob {
     static final int WINDOW_DAYS = 30;
 
     @Bean
-    AttendanceMetrics attendanceMetrics(MeterRegistry registry) {
-        return new AttendanceMetrics(registry);
+    AttendanceMetrics attendanceMetrics(MeterRegistry registry,
+            @Value("${e7gz.reports.metrics.refresh-every:15m}") Duration every) {
+        return new AttendanceMetrics(registry, every);
     }
 
     @Bean

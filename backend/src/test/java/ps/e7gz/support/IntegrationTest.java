@@ -41,6 +41,8 @@ public abstract class IntegrationTest {
         properties.put("e7gz.datasource.admin.jdbc-url", url);
         properties.put("e7gz.datasource.admin.username", ADMIN_RUNTIME);
         properties.put("e7gz.datasource.admin.password", ADMIN_RUNTIME);
+        // E7-100: any free port, or two started servers would both want the default one.
+        properties.put("management.server.port", "0");
         properties.put("e7gz.security.jwt.secret", TEST_JWT_SECRET);
         properties.put("e7gz.identity.otp-payload-key", TEST_OTP_PAYLOAD_KEY);
         properties.put("e7gz.idempotency.fingerprint-key", TEST_IDEMPOTENCY_FINGERPRINT_KEY);

@@ -3,6 +3,7 @@ package ps.e7gz.booking.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,7 @@ class TerminalReasonMetricsTest {
     @Test
     void theGaugesShowTheLastReport() {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        TerminalReasonMetrics metrics = new TerminalReasonMetrics(registry);
+        TerminalReasonMetrics metrics = new TerminalReasonMetrics(registry, Duration.ofMinutes(15));
 
         assertThat(registry.get("e7gz.report.terminal.bookings").gauge().value()).as("nothing yet").isNaN();
 

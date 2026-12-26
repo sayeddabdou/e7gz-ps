@@ -1,0 +1,8 @@
+# Search-to-book conversion (PRD section 4.2): booking requests over venue detail views, both over 30 days. The views are
+# counted here only and have no table behind them (PO decision 26 Dec 2026).
+groups:
+  - name: business
+    interval: 5m
+    rules:
+      - record: e7gz:search_to_book:percent30d
+        expr: 100 * max(e7gz_business_requests) / sum(increase(e7gz_venue_detail_views_total[30d]))

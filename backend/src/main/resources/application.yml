@@ -156,6 +156,28 @@ e7gz:
   # turns it on together with its adapter. Not a secret.
   payments:
     fee-collection-enabled: ${E7GZ_PAYMENTS_FEE_COLLECTION_ENABLED:false}
+  logging:
+    format: ${E7GZ_LOG_FORMAT:json}
+  # When an attendance pattern becomes an admin alert (NFR-31; PO decision 26 Dec 2026, "balanced"). Information for the
+  # Platform Admin only: nothing is ever done to a venue or a customer because of it. Each value is explained in
+  # AbuseSignalProperties; all are per venue, over the last window-days.
+  abuse-signals:
+    run-at: "04:30"                # nightly, Africa/Cairo
+    window-days: 30
+    check-in-rate-percent: 98
+    check-in-rate-min-bookings: 30
+    check-in-reversal-percent: 10
+    check-in-reversal-min: 3
+    verified-at-venue-customers: 5
+    verified-at-venue-bookings: 8
+    last-minute-check-in-percent: 30
+    last-minute-check-in-min: 10
+    last-minute-seconds: 120
+    late-present-percent: 20
+    late-present-min: 5
+    late-present-same-customer: 3
+    late-present-reversals: 3
+    same-customer-attended: 15
   # The current Terms of Use and Privacy Policy (PCR-013; PO decision 16 Nov 2026; see LegalTextsProperties): a
   # registration must accept exactly this version label, and GET /customer/legal serves it with the two public
   # addresses. Development uses the placeholder label "dev" and placeholder addresses; the Product Owner sets the real
@@ -165,11 +187,30 @@ e7gz:
     terms-url: ${E7GZ_LEGAL_TERMS_URL:https://e7gz.example/terms}
     privacy-url: ${E7GZ_LEGAL_PRIVACY_URL:https://e7gz.example/privacy}
 
-# Every log line carries the correlation ID of its request or job (NFR-32; CorrelationId puts it in the MDC).
-# JSON log output is the observability task's (arch 11 §5.1, E7-100); this only adds the field to the default pattern.
+# Every log line carries the correlation ID of its request or job (NFR-32; CorrelationId puts it in the MDC). One JSON
+# object per line, through the redaction allowlist (arch 11 section 5.1, NFR-21; E7-100). E7GZ_LOG_FORMAT=text prints a
+# readable line on a developer's console instead - redacted all the same.
 logging:
-  pattern:
-    level: "%5p [%X{correlationId:-}]"
+  structured:
+    format:
+      console: ps.e7gz.common.observability.RedactedLogFormatter
+
+# Metrics and health (arch 11 section 5; E7-100) on a port of their own, never on the public one: GET
+# /actuator/prometheus and /actuator/health. It answers this machine only until E7GZ_MANAGEMENT_ADDRESS says otherwise,
+# and it has no login: a deployment opens it to the monitoring network alone (E7-101). An api and a worker on one machine
+# each need their own port.
+management:
+  server:
+    port: ${E7GZ_MANAGEMENT_PORT:9464}
+    address: ${E7GZ_MANAGEMENT_ADDRESS:127.0.0.1}
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 100ms, 300ms, 500ms, 1s, 2s, 5s
 
 # OpenAPI 3.1 generated from the controllers (ADR-012). Keys sorted so the committed openapi.json diffs cleanly.
 springdoc:

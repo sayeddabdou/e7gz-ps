@@ -41,6 +41,7 @@ public class ErrorResponses {
     }
 
     private ErrorResponse body(ApiErrorCode code, String field, Map<String, Object> details) {
+        RequestLogFilter.answeredWith(code);
         return new ErrorResponse(new ErrorResponse.Error(code, field, details == null || details.isEmpty() ? null : details),
                 meta.meta());
     }

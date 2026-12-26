@@ -366,6 +366,12 @@ public final class IntegrationEvents {
     public static final String TIMER_PAUSE_CAP_REACHED = "TimerPauseCapReached";
 
     /**
+     * The events no module consumes: they stay PENDING for good, so they are no backlog and no lag (E7-100).
+     * {@code OutboxMetricsTest} checks this against the consumers there are.
+     */
+    public static final Set<String> WITHOUT_CONSUMER = Set.of(TIMER_PAUSE_CAP_REACHED);
+
+    /**
      * {@code {venueId, resourceId, restriction, ownerReviewId?}}, aggregate {@code RESOURCE}: the Resource's operational
      * restriction changed - it entered OWNER_REVIEW_REQUIRED at an Emergency's expected or actual end (FR-OPS-26,
      * FR-OPS-27; the venue owner is told, FR-OPS-29) or its Owner Review was resolved (FR-OPS-33). E7-84.

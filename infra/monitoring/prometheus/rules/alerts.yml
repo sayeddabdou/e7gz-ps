@@ -1,0 +1,132 @@
+# The alerts of arch 11 section 5.4, one rule per condition and nothing else. MonitoringTest fails when a threshold
+# here is not the document's; prometheus/tests/alerts_test.yml fires each one. Every process reads the same database, so
+# max() makes one alert of what they all see. No "for": the document gives a threshold, not a grace period.
+groups:
+  - name: sev1
+    rules:
+      - alert: OverlappingActiveReservation
+        expr: |-
+          max(e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION", invariant="NFR_28_ACTIVE_RESERVATION_OVERLAP"}) > 0
+        labels:
+          severity: sev1
+        annotations:
+          requirement: "NFR-28"
+          summary: "Two active reservations overlap on one resource"
+      - alert: SystemResourceStateIntegrityError
+        expr: |-
+          max(e7gz_admin_alerts_open{kind="SYSTEM_RESOURCE_STATE_INTEGRITY_ERROR"}) > 0
+        labels:
+          severity: sev1
+        annotations:
+          requirement: "NFR-29, FR-BOK-28"
+          summary: "A booking could not start: the resource state contradicts the inventory"
+      - alert: TerminalBookingReasonBroken
+        expr: |-
+          max(e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION", invariant="NFR_26_TERMINAL_BOOKING_WITHOUT_REASON"}) > 0
+        labels:
+          severity: sev1
+        annotations:
+          requirement: "NFR-26"
+          summary: "A terminal booking does not carry exactly one reason"
+      - alert: TrustProjectionDiverged
+        expr: |-
+          max(e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION", invariant="NFR_05_TRUST_PROJECTION_DIVERGED"}) > 0
+        labels:
+          severity: sev1
+        annotations:
+          requirement: "NFR-05"
+          summary: "A customer's trust projection is not what the replay gives"
+      - alert: SellableGap
+        expr: |-
+          max(e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION", invariant="FR_OPS_21_SELLABLE_GAP"}) > 0
+        labels:
+          severity: sev1
+        annotations:
+          requirement: "FR-OPS-21"
+          summary: "A venue or room in an emergency can still be sold"
+      - alert: TournamentParticipantInvariantBroken
+        expr: |-
+          max(e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION", invariant="FR_TRN_26_PARTICIPANT_CAUSE_OR_CAPACITY"}) > 0
+        labels:
+          severity: sev1
+        annotations:
+          requirement: "FR-TRN-13, FR-TRN-26, ADR-023"
+          summary: "A tournament has an invalid participant cause or more places taken than its capacity"
+  - name: sev2
+    rules:
+      - alert: OutboxDispatchLag
+        expr: |-
+          max(e7gz_outbox_lag_seconds) > 30
+        labels:
+          severity: sev2
+        annotations:
+          requirement: "NFR-13"
+          summary: "An outbox event has been due for more than 30 seconds"
+      - alert: OutboxDeadLetter
+        expr: |-
+          max(e7gz_outbox_dead_letters) > 0
+        labels:
+          severity: sev2
+        annotations:
+          requirement: "NFR-13"
+          summary: "An outbox event is in DEAD_LETTER"
+      - alert: DeadlineFiringLag
+        expr: |-
+          max(e7gz_scheduler_lag_seconds) > 60
+        labels:
+          severity: sev2
+        annotations:
+          requirement: "NFR-14"
+          summary: "A deadline job has been due for more than 60 seconds"
+      - alert: DeadlineJobFailed
+        expr: |-
+          max(e7gz_scheduler_jobs_failed) > 0
+        labels:
+          severity: sev2
+        annotations:
+          requirement: "NFR-14"
+          summary: "A deadline job used up its attempts; restart it from Platform Admin"
+      - alert: SmsProviderSuccessRate
+        expr: |-
+          (sum by (provider) (increase(e7gz_provider_requests_seconds_count{provider=~"SMS", outcome="SENT"}[15m]))
+          / sum by (provider) (increase(e7gz_provider_requests_seconds_count{provider=~"SMS", outcome=~"SENT|FAILED"}[15m]))) < 0.95
+        labels:
+          severity: sev2
+        annotations:
+          requirement: "R8"
+          summary: "Fewer than 95 % of SMS were accepted over 15 minutes"
+      - alert: PushProviderSuccessRate
+        expr: |-
+          (sum by (provider) (increase(e7gz_provider_requests_seconds_count{provider=~"PUSH|WEB_PUSH", outcome="SENT"}[15m]))
+          / sum by (provider) (increase(e7gz_provider_requests_seconds_count{provider=~"PUSH|WEB_PUSH", outcome=~"SENT|FAILED"}[15m]))) < 0.95
+        labels:
+          severity: sev2
+        annotations:
+          requirement: "R9"
+          summary: "Fewer than 95 % of pushes were accepted over 15 minutes"
+  - name: sev3
+    rules:
+      - alert: EmergencyAwaitingConfirmation
+        expr: |-
+          max(e7gz_emergencies_overdue) > 0
+        labels:
+          severity: sev3
+        annotations:
+          requirement: "NFR-30, FR-OPS-25"
+          summary: "An emergency is past its expected end and nobody has confirmed it"
+      - alert: OwnerReviewOverdue
+        expr: |-
+          max(e7gz_owner_reviews_overdue) > 0
+        labels:
+          severity: sev3
+        annotations:
+          requirement: "NFR-30"
+          summary: "A resource has been under owner review for more than 24 hours"
+      - alert: ClockSkew
+        expr: |-
+          e7gz_clock_skew_seconds > 0.5
+        labels:
+          severity: sev3
+        annotations:
+          requirement: "NFR-10"
+          summary: "The clock of {{ $labels.instance }} is more than 500 ms off the database"

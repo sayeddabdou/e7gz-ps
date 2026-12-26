@@ -23,6 +23,7 @@ import ps.e7gz.common.command.CommandScope;
 import ps.e7gz.common.command.EligibilityCategory;
 import ps.e7gz.common.command.LockSet;
 import ps.e7gz.common.correlation.CorrelationId;
+import ps.e7gz.common.observability.OperationalMeters;
 import ps.e7gz.scheduling.api.BackgroundJobHandler;
 import ps.e7gz.scheduling.api.CommandJobHandler;
 import ps.e7gz.scheduling.api.JobOutcome;
@@ -128,22 +129,45 @@ final class DeadlineWorker {
 
     private boolean fire(ScheduledJob job) {
         ScheduledJobHandler handler = handlers.handler(job.type()).orElseThrow();
+        Duration lag = Duration.between(job.dueAt(), clock.instant());
+        long started = System.nanoTime();
         try (CorrelationId.Scope ignored = CorrelationId.open(job.correlationId())) {
-            return switch (handler) {
-                case CommandJobHandler command -> fireInCommand(command, job);
-                case BackgroundJobHandler background -> runInBackground(background, job);
+            RunResult result = new RunResult();
+            boolean settled = switch (handler) {
+                case CommandJobHandler command -> fireInCommand(command, job, result);
+                case BackgroundJobHandler background -> runInBackground(background, job, result);
             };
+            if (settled) {
+                settled(job, lag, result.failed ? "FAILED_ATTEMPT" : "OK", started);
+            }
+            return settled;
         }
+    }
+
+    /** Whether the handler of this run failed (or never got to finish); for the metrics and the log line only. */
+    private static final class RunResult {
+        private boolean failed;
+    }
+
+    /** One line and one measurement per run (arch 11 sections 5.1 and 5.3; E7-100). */
+    private static void settled(ScheduledJob job, Duration lag, String outcome, long started) {
+        OperationalMeters.jobSettled(job.type(), lag, outcome);
+        long millis = Duration.ofNanos(System.nanoTime() - started).toMillis();
+        log.atInfo().addKeyValue("jobType", job.type()).addKeyValue("jobId", job.id())
+                .addKeyValue("outcome", outcome).addKeyValue("durationMs", millis)
+                .log("{} {} in {} ms", job.type(), outcome, millis);
     }
 
     // ------------------------------------------------------------------------------------------- command jobs
 
-    private boolean fireInCommand(CommandJobHandler handler, ScheduledJob job) {
+    private boolean fireInCommand(CommandJobHandler handler, ScheduledJob job, RunResult result) {
         LockSet locks = LockSet.empty();
         try {
             locks = handler.lockSet(job);
             return runner.run(new Fire(handler, job, locks));
         } catch (RuntimeException failure) {
+            result.failed = true;
+            OperationalMeters.databaseRefusal(failure);
             return recordFailure(handler.eligibilityCategory(), locks, job, failure, handler.dueTimeFixed());
         }
     }
@@ -257,7 +281,7 @@ final class DeadlineWorker {
 
     // ---------------------------------------------------------------------------------------- background jobs
 
-    private boolean runInBackground(BackgroundJobHandler handler, ScheduledJob job) {
+    private boolean runInBackground(BackgroundJobHandler handler, ScheduledJob job, RunResult run) {
         ScheduledJob leased = transaction.execute(status -> lease(jdbc, job) ? store.get(jdbc, job.id()) : null);
         if (leased == null) {
             return false;
@@ -271,6 +295,7 @@ final class DeadlineWorker {
                 failure = e;
             }
         }
+        run.failed = outcome == null;
         if (handler instanceof RecurringJob recurring && recurring.recurrence().movesOneRow()) {
             moveToNextRun(recurring, leased, failure);
             return true;

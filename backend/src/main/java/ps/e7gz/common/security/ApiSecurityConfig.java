@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
@@ -84,6 +85,33 @@ public class ApiSecurityConfig {
      * ignored: an expired token must be 401, so the app refreshes it, not a guest read that shows blocked authors.
      */
     static final String[] GUEST_OR_CUSTOMER_GETS = {"/api/v1/customer/venues/*/reviews"};
+
+    /**
+     * The management port (arch 11 section 5; E7-100): metrics and health without a token, for the monitoring network
+     * only - {@code management.server.address} keeps it on this machine by default. Decided by the port the request
+     * came in on, so on the public port {@code /actuator/**} still meets the chain below that denies it. When both are
+     * one port nothing is opened.
+     */
+    @Bean
+    @Order(0)
+    SecurityFilterChain managementPortSecurityFilterChain(HttpSecurity http, Environment environment) throws Exception {
+        return http.securityMatcher(request -> onManagementPort(request.getLocalPort(), environment))
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET, "/actuator/prometheus", "/actuator/health")
+                        .permitAll().anyRequest().denyAll())
+                .build();
+    }
+
+    /** Both are set by Spring Boot when the servers have started. */
+    private static boolean onManagementPort(int port, Environment environment) {
+        Integer management = environment.getProperty("local.management.port", Integer.class);
+        return management != null && management == port
+                && !management.equals(environment.getProperty("local.server.port", Integer.class));
+    }
 
     @Bean
     @Order(1)

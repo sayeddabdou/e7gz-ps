@@ -2,25 +2,29 @@ package ps.e7gz.booking.internal;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
-import java.util.concurrent.atomic.AtomicReference;
+import java.time.Duration;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import ps.e7gz.common.codes.BookingTerminalReason;
+import ps.e7gz.common.observability.LatestReport;
 import ps.e7gz.common.observability.ReportGauges;
 import ps.e7gz.common.observability.ReportGauges.Ratio;
 
 /**
  * The FR-AUD-11 business metrics (NFR-27, arch 11 §5.2 G3; E7-104 D9): gauges that show the last report the metrics
- * job published, NaN until its first run. The numbers stay derivable from the database, so a metrics outage never
+ * job published, NaN until its first run and when
+ * they are no longer current ({@link LatestReport}). The numbers stay derivable from the database, so a metrics outage
+ * never
  * loses them; the exact figures are the admin report's ({@code GET /admin/reports/terminal-reasons}).
  */
 public class TerminalReasonMetrics {
 
     static final String PREFIX = "e7gz.report.terminal";
 
-    private final AtomicReference<TerminalReasonReports.Report> last = new AtomicReference<>();
+    private final LatestReport<TerminalReasonReports.Report> last;
 
-    public TerminalReasonMetrics(MeterRegistry registry) {
+    public TerminalReasonMetrics(MeterRegistry registry, Duration refreshEvery) {
+        last = new LatestReport<>(refreshEvery);
         ReportGauges.count(registry, PREFIX + ".bookings", "Terminal bookings in the window", Tags.empty(),
                 of(TerminalReasonReports.Report::terminal));
         ReportGauges.count(registry, PREFIX + ".unreasoned", "Terminal bookings without a reason - target zero",
@@ -39,7 +43,7 @@ public class TerminalReasonMetrics {
     }
 
     public void publish(TerminalReasonReports.Report report) {
-        last.set(report);
+        last.publish(report);
     }
 
     /** The value of the last report, null before the first. */

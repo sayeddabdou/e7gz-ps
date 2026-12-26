@@ -53,7 +53,7 @@ import ps.e7gz.support.IntegrationTest;
 /**
  * One correlation ID per request across every servlet dispatch, on a real Tomcat (MockMvc performs no real async or
  * error dispatch): the response header, {@code meta.correlationId}, the ID the code sees, and the log MDC all carry the
- * client's original ID through
+ * ID the server gave the request - never the client's (Sprint 0 review S-13, E7-100) - through
  * <ul>
  *   <li>an async {@code Callable} (runs on the MVC executor, then an async dispatch renders it),</li>
  *   <li>a failing {@code Callable} and a {@code DeferredResult} failed from a foreign thread (handled on the async
@@ -102,8 +102,8 @@ class CorrelationDispatchServerTest extends IntegrationTest {
 
     @Test
     void anAsyncCallableKeepsTheOriginalIdOnItsThreadInTheBodyHeaderAndLogs() throws Exception {
-        UUID id = UUID.randomUUID();
-        Reply r = get("/callable", id);
+        Reply r = get("/callable");
+        UUID id = serverId(r);
 
         assertThat(r.status()).isEqualTo(200);
         assertThat(r.header()).isEqualTo(id.toString());
@@ -119,8 +119,8 @@ class CorrelationDispatchServerTest extends IntegrationTest {
 
     @Test
     void aFailingCallableIsHandledOnTheAsyncDispatchUnderTheSameId() throws Exception {
-        UUID id = UUID.randomUUID();
-        Reply r = get("/callable-fails", id);
+        Reply r = get("/callable-fails");
+        UUID id = serverId(r);
 
         assertThat(r.status()).isEqualTo(500);
         assertMetaOnly(r, id);
@@ -130,8 +130,8 @@ class CorrelationDispatchServerTest extends IntegrationTest {
 
     @Test
     void aDeferredResultFailedFromAForeignThreadIsRenderedUnderTheSameId() throws Exception {
-        UUID id = UUID.randomUUID();
-        Reply r = get("/deferred-fails", id);
+        Reply r = get("/deferred-fails");
+        UUID id = serverId(r);
 
         assertThat(r.status()).isEqualTo(404);
         assertThat(r.header()).isEqualTo(id.toString());
@@ -142,8 +142,8 @@ class CorrelationDispatchServerTest extends IntegrationTest {
 
     @Test
     void anExceptionFromAFilterIsRenderedOnTheErrorDispatchUnderTheSameId() throws Exception {
-        UUID id = UUID.randomUUID();
-        Reply r = get("/filter-boom", id);
+        Reply r = get("/filter-boom");
+        UUID id = serverId(r);
 
         assertThat(r.status()).isEqualTo(500);
         assertMetaOnly(r, id);
@@ -154,8 +154,8 @@ class CorrelationDispatchServerTest extends IntegrationTest {
 
     @Test
     void aSendErrorIsRenderedAsItsGeneralCodeUnderTheSameId() throws Exception {
-        UUID id = UUID.randomUUID();
-        Reply r = get("/send-error", id);
+        Reply r = get("/send-error");
+        UUID id = serverId(r);
 
         assertThat(r.status()).isEqualTo(429);
         assertThat(r.header()).isEqualTo(id.toString());
@@ -166,8 +166,8 @@ class CorrelationDispatchServerTest extends IntegrationTest {
 
     @Test
     void theSecurityEntryPointAnswersWithTheEnvelopeUnderTheSameId() throws Exception {
-        UUID id = UUID.randomUUID();
-        Reply r = get("/secure", id);
+        Reply r = get("/secure");
+        UUID id = serverId(r);
 
         assertThat(r.status()).isEqualTo(401);
         assertThat(r.header()).isEqualTo(id.toString());
@@ -181,9 +181,9 @@ class CorrelationDispatchServerTest extends IntegrationTest {
     @Test
     void pooledThreadsAreCleanBeforeEveryRequestAndAfterEveryAsyncTask() throws Exception {
         for (int i = 0; i < 6; i++) {
-            get("/callable", UUID.randomUUID());
-            get("/callable-fails", UUID.randomUUID());
-            get("/filter-boom", UUID.randomUUID());
+            get("/callable");
+            get("/callable-fails");
+            get("/filter-boom");
         }
         // Two Tomcat threads served 18 requests (plus their async and error dispatches): each started clean.
         assertThat(STATE_AT_REQUEST_START).isNotEmpty().allSatisfy(state -> assertThat(state).isEqualTo("clean"));
@@ -196,15 +196,23 @@ class CorrelationDispatchServerTest extends IntegrationTest {
 
     // ================================================================================================ helpers
 
-    record Reply(int status, String header, String raw, JsonNode body) {
+    record Reply(int status, String header, String raw, JsonNode body, UUID sentByTheClient) {
     }
 
-    private Reply get(String path, UUID id) throws Exception {
+    /** The ID the server gave the request; the one the client sent is not used. */
+    private static UUID serverId(Reply r) {
+        UUID id = UUID.fromString(r.header());
+        assertThat(id).isNotEqualTo(r.sentByTheClient());
+        return id;
+    }
+
+    private Reply get(String path) throws Exception {
+        UUID client = UUID.randomUUID();
         HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + BASE + path))
-                .header(CorrelationId.HEADER, id.toString()).GET().build(), HttpResponse.BodyHandlers.ofString());
+                .header(CorrelationId.HEADER, client.toString()).GET().build(), HttpResponse.BodyHandlers.ofString());
         String raw = response.body();
         return new Reply(response.statusCode(), response.headers().firstValue(CorrelationId.HEADER).orElse(null), raw,
-                raw.isEmpty() ? json.nullNode() : json.readTree(raw));
+                raw.isEmpty() ? json.nullNode() : json.readTree(raw), client);
     }
 
     private static void assertMetaOnly(Reply r, UUID id) {

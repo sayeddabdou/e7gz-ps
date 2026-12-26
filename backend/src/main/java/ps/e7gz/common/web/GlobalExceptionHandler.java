@@ -37,6 +37,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import ps.e7gz.common.error.ApiErrorCode;
 import ps.e7gz.common.error.ApiException;
 import ps.e7gz.common.error.DatabaseErrorCodes;
+import ps.e7gz.common.observability.OperationalMeters;
 
 /**
  * One translation of every failure into the envelope of arch 09 §1.3–§1.4. The body never contains a sentence
@@ -70,6 +71,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<Object> database(DataAccessException e) {
+        OperationalMeters.databaseRefusal(e);
         Optional<ApiErrorCode> code = DatabaseErrorCodes.translate(e);
         if (code.isPresent()) {
             log.debug("Database refusal mapped to {}", code.get());

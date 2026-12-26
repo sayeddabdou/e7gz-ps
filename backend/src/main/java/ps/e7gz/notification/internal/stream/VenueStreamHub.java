@@ -1,6 +1,8 @@
 package ps.e7gz.notification.internal.stream;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -25,6 +27,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import ps.e7gz.common.observability.OperationalMeters;
+import ps.e7gz.common.observability.ReportGauges;
 
 /**
  * The open venue streams of this API replica (ADR-014, arch 08 section 5). Fan-out across replicas is PostgreSQL
@@ -56,7 +60,10 @@ public class VenueStreamHub implements SmartLifecycle {
     private Thread listener;
     private ScheduledExecutorService heartbeats;
 
-    VenueStreamHub(DataSource appDataSource, ObjectMapper json, VenueStreamProperties properties) {
+    VenueStreamHub(DataSource appDataSource, ObjectMapper json, VenueStreamProperties properties,
+                   MeterRegistry registry) {
+        ReportGauges.count(registry, "e7gz.sse.open", "Venue live streams open on this replica",
+                Tags.empty(), () -> streams.values().stream().mapToLong(Set::size).sum());
         this.dataSource = appDataSource;
         this.jdbc = JdbcClient.create(appDataSource);
         this.json = json;
@@ -75,7 +82,10 @@ public class VenueStreamHub implements SmartLifecycle {
             set.add(emitter);
             return set;
         });
-        emitter.onCompletion(() -> forget(venueAccountId, emitter));
+        emitter.onCompletion(() -> {
+            forget(venueAccountId, emitter);
+            OperationalMeters.streamClosed();
+        });
         emitter.onError(failure -> forget(venueAccountId, emitter));
         emitter.onTimeout(emitter::complete);
         startOnce();

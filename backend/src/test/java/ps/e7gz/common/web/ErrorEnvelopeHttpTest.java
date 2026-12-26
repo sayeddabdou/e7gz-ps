@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -126,14 +127,20 @@ class ErrorEnvelopeHttpTest extends IntegrationTest {
         assertThat(CorrelationId.current()).isEmpty();
     }
 
+    /** Sprint 0 review S-13 (E7-100): whatever the client sends, the ID written to audit and outbox rows is ours. */
     @Test
-    void aClientUuidIsKeptAndAnythingElseIsReplaced() throws Exception {
+    void aClientsIdIsNeverUsedOnlyLoggedAsItsOwnField() throws Exception {
         UUID mine = UUID.randomUUID();
-        assertThat(call(get(BASE + "/ok").header(CorrelationId.HEADER, mine.toString())).header()).isEqualTo(mine.toString());
+        Response r = call(get(BASE + "/ok").header(CorrelationId.HEADER, mine.toString()));
+        assertThat(UUID.fromString(r.header())).isNotEqualTo(mine);
+        assertThat(r.body().path("meta").path("correlationId").asText()).isEqualTo(r.header());
+        assertThat(r.body().path("data").path("seenByTheRequest").asText()).isEqualTo(r.header());
+        assertThat(r.body().path("data").path("clientIdInTheLogContext").asText()).isEqualTo(mine.toString());
+        assertThat(MDC.get(CorrelationId.CLIENT_MDC_KEY)).as("cleared after the request").isNull();
 
-        Response replaced = call(get(BASE + "/ok").header(CorrelationId.HEADER, "abc\r\nSet-Cookie: x"));
-        assertThat(UUID.fromString(replaced.header())).isNotNull();
-        assertThat(replaced.body().path("meta").path("correlationId").asText()).isEqualTo(replaced.header());
+        Response junk = call(get(BASE + "/ok").header(CorrelationId.HEADER, "abc\r\nSet-Cookie: x"));
+        assertThat(UUID.fromString(junk.header())).isNotNull();
+        assertThat(junk.body().path("data").path("clientIdInTheLogContext").asText()).isEmpty();
     }
 
     @Test
@@ -149,14 +156,19 @@ class ErrorEnvelopeHttpTest extends IntegrationTest {
                 responses.add(pool.submit(() -> call(get(BASE + (fails ? "/boom" : "/ok"))
                         .header(CorrelationId.HEADER, id.toString()))));
             }
+            List<String> given = new ArrayList<>();
             for (int i = 0; i < ids.size(); i++) {
                 Response r = responses.get(i).get();
-                assertThat(r.header()).isEqualTo(ids.get(i).toString());
-                assertThat(r.body().path("meta").path("correlationId").asText()).isEqualTo(ids.get(i).toString());
+                given.add(r.header());
+                assertThat(r.body().path("meta").path("correlationId").asText()).isEqualTo(r.header());
                 if (r.status() == 200) {
-                    assertThat(r.body().path("data").path("seenByTheRequest").asText()).isEqualTo(ids.get(i).toString());
+                    assertThat(r.body().path("data").path("seenByTheRequest").asText()).isEqualTo(r.header());
+                    assertThat(r.body().path("data").path("clientIdInTheLogContext").asText())
+                            .isEqualTo(ids.get(i).toString());
                 }
             }
+            assertThat(given).doesNotHaveDuplicates().doesNotContainAnyElementsOf(
+                    ids.stream().map(UUID::toString).toList());
             // A pooled thread that served a request carries nothing into the next task.
             assertThat(pool.submit(() -> CorrelationId.current().isEmpty() && MDC.get(CorrelationId.MDC_KEY) == null)
                     .get()).isTrue();
@@ -513,7 +525,8 @@ class ErrorEnvelopeHttpTest extends IntegrationTest {
         @GetMapping("/ok")
         DataResponse<Map<String, String>> ok() {
             return meta.data(Map.of("seenByTheRequest", CorrelationId.require().toString(),
-                    "inTheLogContext", MDC.get(CorrelationId.MDC_KEY)));
+                    "inTheLogContext", MDC.get(CorrelationId.MDC_KEY), "clientIdInTheLogContext",
+                    Objects.requireNonNullElse(MDC.get(CorrelationId.CLIENT_MDC_KEY), "")));
         }
 
         @GetMapping("/api-exception-bare")

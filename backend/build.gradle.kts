@@ -26,6 +26,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // E7-100: GET /actuator/prometheus on the management port (arch 11 section 5.1).
+    implementation("io.micrometer:micrometer-registry-prometheus")
     implementation("org.springframework.boot:spring-boot-starter-security")
     // E7-14: access JWT (HS512) signed and verified by Spring Security's resource server with Nimbus (arch 10 §2.3).
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")

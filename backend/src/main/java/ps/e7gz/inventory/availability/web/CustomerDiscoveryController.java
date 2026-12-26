@@ -27,6 +27,7 @@ import ps.e7gz.common.error.ApiErrorCode;
 import ps.e7gz.common.error.ApiException;
 import ps.e7gz.common.geo.Coordinates;
 import ps.e7gz.common.money.Money;
+import ps.e7gz.common.observability.OperationalMeters;
 import ps.e7gz.common.web.DataResponse;
 import ps.e7gz.common.web.GeoPoint;
 import ps.e7gz.common.web.MoneyView;
@@ -135,7 +136,9 @@ public class CustomerDiscoveryController {
             @RequestParam(required = false) Activity activity,
             @Parameter(description = "Customer latitude, for distance; send with lng.") @RequestParam(required = false) Double lat,
             @Parameter(description = "Customer longitude, for distance; send with lat.") @RequestParam(required = false) Double lng) {
-        return meta.data(details(discovery.details(venueId, activity, position(lat, lng))));
+        CustomerVenueDetails venue = details(discovery.details(venueId, activity, position(lat, lng)));
+        OperationalMeters.venueDetailViewed();
+        return meta.data(venue);
     }
 
     /** The customer position, or null without one; half a position or one out of range is VALIDATION_FAILED. */

@@ -27,8 +27,9 @@ class TerminalReasonMetricsJob {
     static final int WINDOW_DAYS = 30;
 
     @Bean
-    TerminalReasonMetrics terminalReasonMetrics(MeterRegistry registry) {
-        return new TerminalReasonMetrics(registry);
+    TerminalReasonMetrics terminalReasonMetrics(MeterRegistry registry,
+            @Value("${e7gz.reports.metrics.refresh-every:15m}") Duration every) {
+        return new TerminalReasonMetrics(registry, every);
     }
 
     @Bean

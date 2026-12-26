@@ -126,6 +126,8 @@ class IdempotencyScopeTest {
             Map.entry("admin alert acknowledge (E7-56: no commitment, money or points; acknowledging again by the "
                     + "same admin returns the same alert)", List.of(
                     "post /api/v1/admin/alerts/{alertId}/acknowledge")),
+            Map.entry("restart of a FAILED job (E7-100: the job checks the current state itself; a second restart finds "
+                    + "no FAILED job)", List.of("post /api/v1/admin/failed-jobs/{jobId}/restart")),
             Map.entry("customer password reset and profile (no commitment, money or points; SPRINT-3-CONTRACT.md)",
                     List.of(
                     "post /api/v1/customer/auth/password-reset/request",
