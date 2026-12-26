@@ -1,4 +1,4 @@
-# The alerts of arch 11 section 5.4, one rule per condition and nothing else. MonitoringRulesTest fails when a threshold
+# The alerts of arch 11 section 5.4, one rule per condition and nothing else. MonitoringTest fails when a threshold
 # here is not the document's; prometheus/tests/alerts_test.yml fires each one. Every process reads the same database, so
 # max() makes one alert of what they all see. No "for": the document gives a threshold, not a grace period.
 groups:

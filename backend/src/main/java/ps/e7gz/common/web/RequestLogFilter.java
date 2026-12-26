@@ -65,7 +65,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
         Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
         String endpoint = pattern == null ? "unmatched" : pattern.toString();
         String outcome = request.getAttribute(ERROR_CODE) instanceof ApiErrorCode code ? code.name()
-                : status >= 500 ? "UNEXPECTED" : "OK";
+                : status >= 400 ? "UNEXPECTED" : "OK";
         long millis = Duration.ofNanos(System.nanoTime() - started).toMillis();
         if (status >= 400) {
             OperationalMeters.apiError(outcome);

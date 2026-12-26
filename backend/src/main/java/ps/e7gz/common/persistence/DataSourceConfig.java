@@ -20,13 +20,24 @@ public class DataSourceConfig {
     @Primary
     @ConfigurationProperties("e7gz.datasource.app")
     public HikariDataSource appDataSource() {
-        return new HikariDataSource();
+        return withoutErrorDetail();
     }
 
     /** {@code e7gz_admin_runtime}: Platform Admin commands, including the admin-only producers. */
     @Bean(ADMIN_DATA_SOURCE)
     @ConfigurationProperties("e7gz.datasource.admin")
     public HikariDataSource adminDataSource() {
-        return new HikariDataSource();
+        return withoutErrorDetail();
+    }
+
+    /**
+     * PostgreSQL's error detail quotes the refused row - names, hashes, phones - and pgjdbc puts it in the exception's
+     * message by default: it would reach the log, a job's last error and an admin alert (NFR-21, E7-100). The constraint,
+     * the SQL state and the detail stay readable on the exception itself ({@code getServerErrorMessage}).
+     */
+    private static HikariDataSource withoutErrorDetail() {
+        HikariDataSource dataSource = new HikariDataSource();
+        dataSource.addDataSourceProperty("logServerErrorDetail", "false");
+        return dataSource;
     }
 }

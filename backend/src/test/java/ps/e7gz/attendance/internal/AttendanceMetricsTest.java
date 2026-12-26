@@ -3,6 +3,7 @@ package ps.e7gz.attendance.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ class AttendanceMetricsTest {
     @Test
     void theGaugesShowTheLastReportAndDropVenuesThatLeftIt() {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        AttendanceMetrics metrics = new AttendanceMetrics(registry);
+        AttendanceMetrics metrics = new AttendanceMetrics(registry, Duration.ofMinutes(15));
         UUID alpha = UUID.randomUUID();
         UUID beta = UUID.randomUUID();
         AttendanceReports.Figures a = new AttendanceReports.Figures(

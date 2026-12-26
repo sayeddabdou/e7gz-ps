@@ -58,8 +58,11 @@ class BusinessFiguresIntegrationTest extends IntegrationTest {
         booking(venue, "MANUAL", "COMPLETED", null);
         event(owner, accepted, "CHECK_IN_RECORDED", "VENUE");
         event(owner, revived, "NO_SHOW_RECORDED", "VENUE");
+        // Three Admin actions: a no-show reversal writes its correction beside it, in the same command
         event(owner, revived, "NO_SHOW_REVERSED", "ADMIN");
-        event(owner, accepted, "CHECK_IN_REVERSED", "ADMIN");             // evidence, not a correction of an outcome
+        event(owner, revived, "ATTENDANCE_CORRECTED", "ADMIN");
+        event(owner, accepted, "CHECK_IN_REVERSED", "ADMIN");
+        event(owner, rejected, "LATE_PRESENT_REVERSED", "ADMIN");
 
         reservation(owner, venue.playStation(), accepted, "2061-03-10T16:00:00Z", "2061-03-10T17:00:00Z", null);
         reservation(owner, venue.playStation(), revived, "2061-03-10T18:00:00Z", "2061-03-10T20:00:00Z",
@@ -92,7 +95,7 @@ class BusinessFiguresIntegrationTest extends IntegrationTest {
         assertThat(read.shares().bookings()).isEqualTo(5);
         assertThat(read.shares().manual()).isEqualTo(1);
         assertThat(read.shares().doubleBookings()).as("the overlap only, not another invariant").isEqualTo(1);
-        assertThat(read.attendance()).isEqualTo(new BusinessFigures.Attendance(2, 1, 2, 1));
+        assertThat(read.attendance()).isEqualTo(new BusinessFigures.Attendance(2, 1, 2, 3));
         assertThat(read.engagement().tournaments()).isEqualTo(2);
         assertThat(read.engagement().filled()).isEqualTo(1);
         // 1 h + the 1 h used before the release, of 10 h x 2 rooms

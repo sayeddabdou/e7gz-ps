@@ -68,10 +68,11 @@ public final class ReportGauges {
             this.rows = MultiGauge.builder(name).description(description).register(registry);
         }
 
-        /** These rows and no others; a tag set missing here loses its gauge. */
-        public void replace(Map<Tags, Long> counts) {
+        /** These rows of {@code report} and no others, NaN once it is no longer current. */
+        public void replace(Map<Tags, Long> counts, LatestReport<?> report) {
             rows.register(counts.entrySet().stream()
-                    .map(e -> MultiGauge.Row.of(e.getKey(), e.getValue())).toList(), true);
+                    .map(e -> MultiGauge.Row.of(e.getKey(),
+                            () -> report.get() == null ? Double.NaN : (Number) e.getValue())).toList(), true);
         }
     }
 
@@ -84,10 +85,11 @@ public final class ReportGauges {
             this.rows = MultiGauge.builder(name).description(description).register(registry);
         }
 
-        /** These rows and no others; a tag set missing here loses its gauge. */
-        public void replace(Map<Tags, Ratio> ratios) {
+        /** These rows of {@code report} and no others, NaN once it is no longer current. */
+        public void replace(Map<Tags, Ratio> ratios, LatestReport<?> report) {
             rows.register(ratios.entrySet().stream()
-                    .map(e -> MultiGauge.Row.of(e.getKey(), percentValue(e.getValue())))
+                    .map(e -> MultiGauge.Row.of(e.getKey(),
+                            () -> report.get() == null ? Double.NaN : percentValue(e.getValue())))
                     .toList(), true);
         }
     }

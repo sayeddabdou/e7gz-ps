@@ -6,6 +6,7 @@ import static ps.e7gz.support.fixtures.Fixtures.anAdmin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,6 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import ps.e7gz.common.codes.AuthSubjectType;
@@ -59,6 +62,15 @@ class RequestLogHttpTest extends IntegrationTest {
 
         assertThat(line.path("endpoint").asText()).isEqualTo("unmatched");
         assertThat(line.toString()).doesNotContain("secret-words");
+    }
+
+    /** A refusal the framework answers itself, with no API code, is still an error in the count and in the line. */
+    @Test
+    void aRefusalWithoutACodeIsNotOk(CapturedOutput output) throws Exception {
+        new RequestLogFilter().doFilter(new MockHttpServletRequest("GET", "/uncoded"), new MockHttpServletResponse(),
+                (request, response) -> ((HttpServletResponse) response).sendError(431));
+
+        assertThat(output.getAll()).contains("GET unmatched 431 UNEXPECTED").doesNotContain("431 OK");
     }
 
     private JsonNode lineOf(CapturedOutput output, UUID claimed, MockHttpServletRequestBuilder request)

@@ -22,8 +22,9 @@ class BusinessMetricsJob {
     static final int WINDOW_DAYS = 30;
 
     @Bean
-    BusinessMetrics businessMetrics(MeterRegistry registry) {
-        return new BusinessMetrics(registry, WINDOW_DAYS);
+    BusinessMetrics businessMetrics(MeterRegistry registry,
+                                    @Value("${e7gz.reports.metrics.refresh-every:15m}") Duration every) {
+        return new BusinessMetrics(registry, WINDOW_DAYS, every);
     }
 
     @Bean

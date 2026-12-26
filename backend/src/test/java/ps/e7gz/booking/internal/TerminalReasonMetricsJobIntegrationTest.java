@@ -32,7 +32,7 @@ class TerminalReasonMetricsJobIntegrationTest extends IntegrationTest {
         booking(venue, "ONLINE", "CANCELLED", "CUSTOMER_CANCELLED", "2049-12-21");
         booking(venue, "ONLINE", "COMPLETED", null, "2050-01-21");
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        TerminalReasonMetrics metrics = new TerminalReasonMetrics(registry);
+        TerminalReasonMetrics metrics = new TerminalReasonMetrics(registry, Duration.ofMinutes(15));
         ZoneId cairo = ZoneId.of("Africa/Cairo");
         Clock clock = Clock.fixed(LocalDateTime.parse("2050-01-20T23:30").atZone(cairo).toInstant(), cairo);
 

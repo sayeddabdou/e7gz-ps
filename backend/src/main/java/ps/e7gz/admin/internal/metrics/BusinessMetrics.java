@@ -3,16 +3,17 @@ package ps.e7gz.admin.internal.metrics;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import ps.e7gz.admin.internal.metrics.BusinessFigures.Figures;
+import ps.e7gz.common.observability.LatestReport;
 import ps.e7gz.common.observability.ReportGauges;
 import ps.e7gz.common.observability.ReportGauges.Ratio;
 
 /**
  * The PRD section 4.2 metrics of {@link BusinessFigures} as gauges (NFR-27, arch 11 section 5.2; E7-100): what the last
- * run of the metrics job counted, NaN until its first run. Search-to-book conversion has no gauge of its own: it is
+ * run of the metrics job counted, NaN until its first run and when it is no longer current ({@link LatestReport}).
+ * Search-to-book conversion has no gauge of its own: it is
  * {@code e7gz.business.requests} over the counted venue detail views, divided in Prometheus.
  */
 class BusinessMetrics {
@@ -21,13 +22,14 @@ class BusinessMetrics {
     private static final int DAYS_PER_WEEK = 7;
 
     private final MeterRegistry registry;
-    private final AtomicReference<Figures> last = new AtomicReference<>();
+    private final LatestReport<Figures> last;
     private final ReportGauges.PercentRows utilisation;
     private final ReportGauges.CountRows bans;
     private final ReportGauges.CountRows emergencies;
 
-    BusinessMetrics(MeterRegistry registry, int windowDays) {
+    BusinessMetrics(MeterRegistry registry, int windowDays, Duration refreshEvery) {
         this.registry = registry;
+        this.last = new LatestReport<>(refreshEvery);
         count("requests", "Online booking requests", f -> f.requests().requests());
         ReportGauges.ratio(registry, PREFIX + "request.rate",
                 "Online booking requests per week per active customer (one with a request in the window)", Tags.empty(),
@@ -77,10 +79,10 @@ class BusinessMetrics {
     }
 
     void publish(Figures figures) {
-        last.set(figures);
-        utilisation.replace(figures.utilisation());
-        bans.replace(figures.bans());
-        emergencies.replace(figures.emergencies());
+        last.publish(figures);
+        utilisation.replace(figures.utilisation(), last);
+        bans.replace(figures.bans(), last);
+        emergencies.replace(figures.emergencies(), last);
     }
 
     private void count(String name, String description, Function<Figures, Long> value) {

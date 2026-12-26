@@ -63,7 +63,10 @@ class BusinessFigures {
                    (SELECT count(*) FROM review.review_report WHERE resolved_at IS NULL) AS open_reports,
                    (SELECT count(*) FROM iam.account_deletion_request WHERE completed_at IS NULL) AS open_deletions""";
 
-    /** Corrections are the Admin's; a venue's own reversal inside its window is not one (PRD section 4.2, G4). */
+    /**
+     * A correction is one Admin action on recorded attendance (PRD section 4.2, G4): one that writes two history rows -
+     * the reversed evidence and the corrected result, at one instant - counts once.
+     */
     private static final String ATTENDANCE = """
             SELECT (SELECT count(*) FROM attendance.attendance_record a JOIN booking.booking b ON b.id = a.booking_id
                      WHERE b.source = 'ONLINE' AND b.end_at > :from AND b.end_at <= :now
@@ -74,8 +77,9 @@ class BusinessFigures {
                    (SELECT count(*) FROM booking.booking_history
                      WHERE event_type IN ('CHECK_IN_RECORDED', 'LATE_PRESENT_RECORDED', 'NO_SHOW_RECORDED')
                        AND occurred_at > :from AND occurred_at <= :now) AS events,
-                   (SELECT count(*) FROM booking.booking_history
-                     WHERE event_type IN ('ATTENDANCE_CORRECTED', 'NO_SHOW_REVERSED') AND actor_type = 'ADMIN'
+                   (SELECT count(DISTINCT (booking_id, occurred_at)) FROM booking.booking_history
+                     WHERE event_type IN ('ATTENDANCE_CORRECTED', 'NO_SHOW_REVERSED', 'CHECK_IN_REVERSED',
+                                          'LATE_PRESENT_REVERSED') AND actor_type = 'ADMIN'
                        AND occurred_at > :from AND occurred_at <= :now) AS corrections""";
 
     /** Verified Player conversion is over every live customer account, not the window (Spec v5: 10 attended bookings). */
