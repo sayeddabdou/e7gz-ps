@@ -3,6 +3,7 @@ package ps.e7gz.identity.internal;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,6 +11,9 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import ps.e7gz.identity.internal.sms.SmsSender;
+import ps.e7gz.common.observability.OperationalMeters;
+import ps.e7gz.common.observability.OperationalMeters.Provider;
+import ps.e7gz.common.observability.OperationalMeters.ProviderOutcome;
 import ps.e7gz.messaging.api.IntegrationEvents;
 import ps.e7gz.messaging.api.OutboxConsumer;
 import ps.e7gz.messaging.api.OutboxEvent;
@@ -40,6 +44,7 @@ class PhoneOtpSms implements OutboxConsumer {
         this.cipher = cipher;
         this.sms = sms;
         this.jdbc = JdbcClient.create(appDataSource);
+        OperationalMeters.registerProvider(Provider.SMS);
     }
 
     @Override
@@ -57,13 +62,20 @@ class PhoneOtpSms implements OutboxConsumer {
                     challengeId);
             return;
         }
-        String code;
+        String code = open(challengeId, event);
+        // Timed and counted (arch 11 section 5.3; the Sev-2 SMS success rate, E7-100). SmsDeliveryException: retried.
+        OperationalMeters.provider(Provider.SMS, () -> {
+            sms.sendOtp(challenge.destination(), code);
+            return ProviderOutcome.SENT;
+        }, Function.identity());
+    }
+
+    private String open(UUID challengeId, OutboxEvent event) {
         try {
-            code = cipher.open(challengeId, event.text("sealedCode"));
+            return cipher.open(challengeId, event.text("sealedCode"));
         } catch (IllegalArgumentException e) {
             throw new PermanentDeliveryFailure(e.getMessage());           // another key: no retry can open it
         }
-        sms.sendOtp(challenge.destination(), code);                      // SmsDeliveryException: retried
     }
 
     private record Challenge(String destination, boolean open) {

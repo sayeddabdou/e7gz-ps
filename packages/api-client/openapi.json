@@ -1166,6 +1166,62 @@
         ],
         "type": "object"
       },
+      "AdminFailedJob": {
+        "properties": {
+          "attempts": {
+            "example": 5,
+            "format": "int32",
+            "type": "integer"
+          },
+          "dueAt": {
+            "description": "When it should have run.",
+            "example": "2026-12-26T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "description": "The class of the last error; the full text is in the log.",
+            "example": "org.springframework.dao.QueryTimeoutException",
+            "type": "string"
+          },
+          "failedAt": {
+            "description": "When its last attempt failed.",
+            "example": "2026-12-26T18:12:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "example": "018f3c2a-7b1e-7c4d-9e0f-1a2b3c4d5e6f",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectId": {
+            "example": "018f3c2a-7b1e-7c4d-9e0f-1a2b3c4d5e70",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "example": "BOOKING",
+            "type": "string"
+          },
+          "type": {
+            "description": "Open text.",
+            "example": "BOOKING_START",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempts",
+          "dueAt",
+          "error",
+          "failedAt",
+          "id",
+          "subjectId",
+          "subjectType",
+          "type"
+        ],
+        "type": "object"
+      },
       "AdminFees": {
         "properties": {
           "bookingFee": {
@@ -7378,6 +7434,24 @@
         ],
         "type": "object"
       },
+      "DataResponseListAdminFailedJob": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFailedJob"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "type": "object"
+      },
       "DataResponseListAdminResource": {
         "properties": {
           "data": {
@@ -9227,6 +9301,20 @@
         "required": [
           "correlationId",
           "serverTime"
+        ],
+        "type": "object"
+      },
+      "RestartFailedJobRequest": {
+        "properties": {
+          "reason": {
+            "example": "The database was down; the booking must still start.",
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -12519,7 +12607,7 @@
         "operationId": "adminListActivities",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -12758,7 +12846,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -13001,7 +13089,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -13339,7 +13427,7 @@
         "operationId": "adminListAreas",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -13527,7 +13615,7 @@
         "operationId": "adminCreateArea",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -13832,7 +13920,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -14180,7 +14268,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -14475,7 +14563,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -14805,7 +14893,7 @@
         "operationId": "adminLogin",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -15078,7 +15166,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -15292,7 +15380,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -15630,7 +15718,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -15873,7 +15961,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -16168,7 +16256,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -16559,7 +16647,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -16950,7 +17038,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -17341,7 +17429,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -17732,7 +17820,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -18123,7 +18211,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -18514,7 +18602,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -18887,7 +18975,7 @@
         "operationId": "adminGetDashboard",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -19116,7 +19204,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -19344,13 +19432,546 @@
         ]
       }
     },
+    "/api/v1/admin/failed-jobs": {
+      "get": {
+        "description": "At most 200. Empty in normal operation.",
+        "operationId": "adminListFailedJobs",
+        "parameters": [
+          {
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataResponseListAdminFailedJob"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "UNAUTHENTICATED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: UNAUTHENTICATED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "FORBIDDEN"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: FORBIDDEN",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "RATE_LIMITED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: RATE_LIMITED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnexpectedErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected failure: only the correlation ID, never a code or message.",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Background jobs out of attempts, oldest failure first",
+        "tags": [
+          "admin-failed-jobs"
+        ]
+      }
+    },
+    "/api/v1/admin/failed-jobs/{jobId}/restart": {
+      "post": {
+        "description": "The worker runs it again at once, with its attempts starting over. Audited (FAILED_JOB_RESTARTED) with the reason. A job that is not FAILED any more is ADMIN_ACTION_NOT_ALLOWED.",
+        "operationId": "adminRestartFailedJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jobId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Accepted on every write; a replay returns the stored response (ADR-015).",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestartFailedJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "VALIDATION_FAILED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: VALIDATION_FAILED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "UNAUTHENTICATED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: UNAUTHENTICATED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "FORBIDDEN"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: FORBIDDEN",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "NOT_FOUND"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: NOT_FOUND",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "ADMIN_ACTION_NOT_ALLOWED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: ADMIN_ACTION_NOT_ALLOWED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "RATE_LIMITED"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "error.code: RATE_LIMITED",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnexpectedErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected failure: only the correlation ID, never a code or message.",
+            "headers": {
+              "X-Correlation-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Put one FAILED job back in the queue",
+        "tags": [
+          "admin-failed-jobs"
+        ]
+      }
+    },
     "/api/v1/admin/fees": {
       "get": {
         "description": "EGP 0 per booking at launch; the customer sees a zero booking fee as FREE (FR-PTS-13). The booking fee mode says which amount is used: bookingFee once per booking, or bookingFeePerHour × nominal minutes ÷ 60 (PCR-010). A launch value shows the instant it was installed. Implemented by E7-68.",
         "operationId": "adminGetFees",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -19548,7 +20169,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -19835,7 +20456,7 @@
         "operationId": "adminGetGlobalRules",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -20083,7 +20704,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -20326,7 +20947,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -20678,7 +21299,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -20921,7 +21542,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -21239,7 +21860,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -21502,7 +22123,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -21745,7 +22366,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -22076,7 +22697,7 @@
         "operationId": "adminGetPointsSettings",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -22274,7 +22895,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -22598,7 +23219,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -22850,7 +23471,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -23255,7 +23876,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -23521,7 +24142,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -23791,7 +24412,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -24034,7 +24655,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -24427,7 +25048,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -24670,7 +25291,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -24956,7 +25577,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -25348,7 +25969,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -25740,7 +26361,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -26089,7 +26710,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -26483,7 +27104,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -26764,7 +27385,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -27007,7 +27628,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -27302,7 +27923,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -27704,7 +28325,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -27965,7 +28586,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -28208,7 +28829,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -28494,7 +29115,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -28819,7 +29440,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -29219,7 +29840,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -29619,7 +30240,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -30020,7 +30641,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -30315,7 +30936,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -30674,7 +31295,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -30979,7 +31600,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -31231,7 +31852,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -31578,7 +32199,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -31917,7 +32538,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -32216,7 +32837,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -32524,7 +33145,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -32755,7 +33376,7 @@
         "operationId": "adminCreateVenue",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -33060,7 +33681,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -33343,7 +33964,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -33692,7 +34313,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -34041,7 +34662,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -34389,7 +35010,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -34672,7 +35293,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -35021,7 +35642,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -35335,7 +35956,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -35684,7 +36305,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -35973,7 +36594,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -36321,7 +36942,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -36605,7 +37226,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -36910,7 +37531,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -37260,7 +37881,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -37628,7 +38249,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -37880,7 +38501,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -38272,7 +38893,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -38664,7 +39285,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -39067,7 +39688,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -39301,7 +39922,7 @@
         "operationId": "customerGetAccountStanding",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -39492,7 +40113,7 @@
         "operationId": "customerGetAccountDeletion",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -39681,7 +40302,7 @@
         "operationId": "customerRequestAccountDeletion",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -39925,7 +40546,7 @@
         "operationId": "customerListAreas",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -40024,7 +40645,7 @@
         "operationId": "customerLogin",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -40229,7 +40850,7 @@
         "operationId": "customerLogout",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -40384,7 +41005,7 @@
         "operationId": "customerSendPhoneOtp",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -40592,7 +41213,7 @@
         "operationId": "customerCompletePasswordReset",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -40836,7 +41457,7 @@
         "operationId": "customerRequestPasswordReset",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -41043,7 +41664,7 @@
         "operationId": "customerRefresh",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -41249,7 +41870,7 @@
         "operationId": "customerRegister",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -41458,7 +42079,7 @@
         "operationId": "customerVerifyPhone",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -41728,7 +42349,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -41971,7 +42592,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -42278,7 +42899,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -42519,7 +43140,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -42941,7 +43562,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -43271,7 +43892,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -43566,7 +44187,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -43948,7 +44569,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -44340,7 +44961,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -44756,7 +45377,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -44899,7 +45520,7 @@
         "operationId": "customerGetLegalTexts",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -45018,7 +45639,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -45252,7 +45873,7 @@
         "operationId": "customerRegisterDevice",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -45515,7 +46136,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -45804,7 +46425,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -46103,7 +46724,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -46337,7 +46958,7 @@
         "operationId": "customerGetProfile",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -46526,7 +47147,7 @@
         "operationId": "customerUpdateProfile",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -46780,7 +47401,7 @@
         "operationId": "customerStartEmailVerification",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -47036,7 +47657,7 @@
         "operationId": "customerVerifyEmail",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -47378,7 +47999,7 @@
         "operationId": "customerStartPhoneChange",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -47678,7 +48299,7 @@
         "operationId": "customerVerifyPhoneChange",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -48022,7 +48643,7 @@
         "operationId": "customerChangeUsername",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -48339,7 +48960,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -48582,7 +49203,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -48878,7 +49499,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -49256,7 +49877,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -49497,7 +50118,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -49891,7 +50512,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -50254,7 +50875,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -50497,7 +51118,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -50792,7 +51413,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -51174,7 +51795,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -51517,7 +52138,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -51908,7 +52529,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -52327,7 +52948,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -52517,7 +53138,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -52696,7 +53317,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -52891,7 +53512,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -53178,7 +53799,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -53462,7 +54083,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -53766,7 +54387,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -54137,7 +54758,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -54428,7 +55049,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -54662,7 +55283,7 @@
         "operationId": "venueLogin",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -54935,7 +55556,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -55149,7 +55770,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -55405,7 +56026,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -55721,7 +56342,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -55962,7 +56583,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -56350,7 +56971,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -56645,7 +57266,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -57031,7 +57652,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -57467,7 +58088,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -57848,7 +58469,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -58230,7 +58851,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -58619,7 +59240,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -59001,7 +59622,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -59383,7 +60004,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -59775,7 +60396,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -60139,7 +60760,7 @@
         "operationId": "venueListClosures",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -60337,7 +60958,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -60714,7 +61335,7 @@
         "operationId": "venuePreviewClosure",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -61107,7 +61728,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -61446,7 +62067,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -61867,7 +62488,7 @@
         "operationId": "venueListEmergencies",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -62067,7 +62688,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -62408,7 +63029,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -62715,7 +63336,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -63148,7 +63769,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -63553,7 +64174,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -63935,7 +64556,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -64319,7 +64940,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -64701,7 +65322,7 @@
         "operationId": "venueListImages",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -64889,7 +65510,7 @@
         "operationId": "venueStartImageUpload",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -65186,7 +65807,7 @@
         "operationId": "venueReorderImages",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -65448,7 +66069,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -65788,7 +66409,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -66078,7 +66699,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -66310,7 +66931,7 @@
         "operationId": "venueCreateMaintenance",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -66704,7 +67325,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -67034,7 +67655,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -67481,7 +68102,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -67724,7 +68345,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -68003,7 +68624,7 @@
         "operationId": "venueGetOpeningHours",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -68203,7 +68824,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -68623,7 +69244,7 @@
         "operationId": "venuePreviewOpeningHours",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -68920,7 +69541,7 @@
         "operationId": "venueGetOverview",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -69110,7 +69731,7 @@
         "operationId": "venueChangeOwnerPassword",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -69402,7 +70023,7 @@
         "operationId": "venueListOwnerReviews",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -69602,7 +70223,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -70030,7 +70651,7 @@
         "operationId": "venueGetPricing",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -70219,7 +70840,7 @@
         "operationId": "venuePutPricing",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -70518,7 +71139,7 @@
         "operationId": "venueCreatePushSubscription",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -70772,7 +71393,7 @@
         "operationId": "venueGetVapidPublicKey",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -70972,7 +71593,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -71252,7 +71873,7 @@
         "operationId": "venueListMissedRequests",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -71443,7 +72064,7 @@
         "operationId": "venueListPendingRequests",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -71633,7 +72254,7 @@
         "operationId": "venueListResources",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -71822,7 +72443,7 @@
         "operationId": "venueCreateResource",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -72129,7 +72750,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -72414,7 +73035,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -72807,7 +73428,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -73200,7 +73821,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -73593,7 +74214,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -73942,7 +74563,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -74292,7 +74913,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -74642,7 +75263,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -75018,7 +75639,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -75271,7 +75892,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -75504,7 +76125,7 @@
         "operationId": "venueGetSettings",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -75693,7 +76314,7 @@
         "operationId": "venueUpdateSettings",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -75947,7 +76568,7 @@
         "operationId": "venueStream",
         "parameters": [
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -76181,7 +76802,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -76422,7 +77043,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -76810,7 +77431,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -77105,7 +77726,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -77487,7 +78108,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -77922,7 +78543,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
@@ -78358,7 +78979,7 @@
             }
           },
           {
-            "description": "Accepted; generated when absent; echoed on every response (arch 09 §1.2).",
+            "description": "Logged for support only. Every response carries the server's own ID (arch 09 §1.2).",
             "in": "header",
             "name": "X-Correlation-Id",
             "required": false,

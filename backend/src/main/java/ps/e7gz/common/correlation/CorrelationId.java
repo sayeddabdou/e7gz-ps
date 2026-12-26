@@ -11,9 +11,9 @@ import org.slf4j.MDC;
  *
  * <p>Where it comes from:
  * <ul>
- *   <li><b>HTTP request</b> — {@code CorrelationIdFilter} accepts the {@code X-Correlation-Id} header (a UUID) or
- *       generates one, opens a {@link Scope} for the request, echoes the ID on the response and closes the scope in
- *       {@code finally}, so nothing leaks to the next request served by the same thread.</li>
+ *   <li><b>HTTP request</b> — {@code CorrelationIdFilter} generates it (a client's {@code X-Correlation-Id} is only logged,
+ *       never used: E7-100), opens a {@link Scope} for the request, returns the ID on the response and closes the scope
+ *       in {@code finally}, so nothing leaks to the next request served by the same thread.</li>
  *   <li><b>Background work</b> (worker profile) — a worker never reads a request's thread state: that request has
  *       finished. It opens a scope from the ID persisted on the row it processes:
  *       {@code try (var scope = CorrelationId.open(job.correlationId())) { … }}.</li>
@@ -35,6 +35,9 @@ public final class CorrelationId {
 
     /** The MDC key the log pattern prints. */
     public static final String MDC_KEY = "correlationId";
+
+    /** The MDC key of the value a client sent in {@link #HEADER}: a log field only, never an ID of ours (S-13). */
+    public static final String CLIENT_MDC_KEY = "clientCorrelationId";
 
     private static final ThreadLocal<UUID> CURRENT = new ThreadLocal<>();
 

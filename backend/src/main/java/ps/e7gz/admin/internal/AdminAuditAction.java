@@ -13,7 +13,10 @@ enum AdminAuditAction implements AuditAction {
      * The subject is the new admin; the actor is SYSTEM, because no admin existed to act. No payload: the e-mail is
      * personal data and the password never leaves the hash.
      */
-    FIRST_ADMIN_CREATED("ADMIN", AuditPayloadAllowlist.none());
+    FIRST_ADMIN_CREATED("ADMIN", AuditPayloadAllowlist.none()),
+
+    /** A Platform Admin put a FAILED deadline job back in the queue, with a reason (E7-100). The subject is the job. */
+    FAILED_JOB_RESTARTED("SCHEDULED_JOB", AuditPayloadAllowlist.of("jobType", "subjectId"));
 
     private final String subjectType;
     private final AuditPayloadAllowlist payloadAllowlist;

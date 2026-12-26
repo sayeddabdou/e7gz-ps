@@ -64,5 +64,11 @@ public enum AdminAlertKind {
      * in the cancelling command (E7-89, PO decision 27 Nov 2026: every SYSTEM cancellation, the admin alert inbox only).
      * Information: nothing for the Admin to do.
      */
-    TOURNAMENT_AUTO_CANCELLED
+    TOURNAMENT_AUTO_CANCELLED,
+    /**
+     * FR-ATT-28, NFR-31, arch 11 section 5.6: a venue's attendance passed a configured threshold - which one is the
+     * payload's {@code signal} (raised by E7-100's nightly job). A hint for the Platform Admin; nothing follows from it
+     * by itself.
+     */
+    ADMIN_ATTENDANCE_ABUSE_SIGNAL
 }

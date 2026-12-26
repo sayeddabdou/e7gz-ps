@@ -1,0 +1,26 @@
+# Local: every alert is an e-mail in Mailpit (http://localhost:8025). The real receivers, and their secrets, are set on
+# the server by E7-101 - never here, the repository is public.
+global:
+  smtp_smarthost: host.docker.internal:1025
+  smtp_from: alerts@e7gz.local
+  smtp_require_tls: false
+
+route:
+  receiver: on-call
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers: ['severity = "sev1"']
+      receiver: on-call
+      group_wait: 0s
+      repeat_interval: 1h
+
+receivers:
+  - name: on-call
+    email_configs:
+      - to: on-call@e7gz.local
+        send_resolved: true
+        headers:
+          Subject: '[{{ .Status | toUpper }}] [{{ .CommonLabels.severity }}] {{ .CommonLabels.alertname }}'

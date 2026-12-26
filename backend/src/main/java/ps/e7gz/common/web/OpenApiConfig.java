@@ -44,7 +44,8 @@ import ps.e7gz.common.error.ApiErrorCode;
  * <ul>
  *   <li>the Bearer scheme;</li>
  *   <li>the general error responses of {@link #addSharedErrors} (400, 401, 403, 404, 429, 500);</li>
- *   <li>the optional {@code X-Correlation-Id} request header, echoed on every response;</li>
+ *   <li>the optional {@code X-Correlation-Id} request header, only logged; every response carries the
+ *       server's own ID;</li>
  *   <li>the {@code Idempotency-Key} header on every write — optional (CLAUDE.md §5: every write accepts it) unless the
  *       operation declares it itself, which ADR-015's scope requires with {@code @RequestHeader(IDEMPOTENCY_KEY)}; a
  *       declared header is never duplicated or relaxed;</li>
@@ -116,7 +117,7 @@ public class OpenApiConfig {
             }
             openApi.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((method, operation) -> {
                 addHeaderUnlessDeclared(operation, new HeaderParameter().name(CORRELATION_ID).required(false)
-                        .description("Accepted; generated when absent; echoed on every response (arch 09 §1.2).")
+                        .description("Logged for support only. Every response carries the server's own ID (arch 09 §1.2).")
                         .schema(new StringSchema()));
                 if (isWrite(method)) {
                     addHeaderUnlessDeclared(operation, new HeaderParameter().name(IDEMPOTENCY_KEY).required(false)

@@ -1,0 +1,366 @@
+# Each rule at its threshold (quiet) and just past it (firing). Run:
+# docker run --rm -v "$PWD/infra/monitoring/prometheus:/p" -w /p/tests --entrypoint promtool prom/prometheus:v3.5.0 test rules alerts_test.yml
+rule_files:
+  - ../rules/alerts.yml
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="NFR_28_ACTIVE_RESERVATION_OVERLAP"}'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OverlappingActiveReservation
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="NFR_28_ACTIVE_RESERVATION_OVERLAP"}'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OverlappingActiveReservation
+        exp_alerts:
+          - exp_labels: {severity: sev1}
+            exp_annotations:
+              requirement: "NFR-28"
+              summary: "Two active reservations overlap on one resource"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="SYSTEM_RESOURCE_STATE_INTEGRITY_ERROR"}'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SystemResourceStateIntegrityError
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="SYSTEM_RESOURCE_STATE_INTEGRITY_ERROR"}'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SystemResourceStateIntegrityError
+        exp_alerts:
+          - exp_labels: {severity: sev1}
+            exp_annotations:
+              requirement: "NFR-29, FR-BOK-28"
+              summary: "A booking could not start: the resource state contradicts the inventory"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="NFR_26_TERMINAL_BOOKING_WITHOUT_REASON"}'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TerminalBookingReasonBroken
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="NFR_26_TERMINAL_BOOKING_WITHOUT_REASON"}'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TerminalBookingReasonBroken
+        exp_alerts:
+          - exp_labels: {severity: sev1}
+            exp_annotations:
+              requirement: "NFR-26"
+              summary: "A terminal booking does not carry exactly one reason"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="NFR_05_TRUST_PROJECTION_DIVERGED"}'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TrustProjectionDiverged
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="NFR_05_TRUST_PROJECTION_DIVERGED"}'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TrustProjectionDiverged
+        exp_alerts:
+          - exp_labels: {severity: sev1}
+            exp_annotations:
+              requirement: "NFR-05"
+              summary: "A customer's trust projection is not what the replay gives"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="FR_OPS_21_SELLABLE_GAP"}'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SellableGap
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="FR_OPS_21_SELLABLE_GAP"}'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SellableGap
+        exp_alerts:
+          - exp_labels: {severity: sev1}
+            exp_annotations:
+              requirement: "FR-OPS-21"
+              summary: "A venue or room in an emergency can still be sold"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="FR_TRN_26_PARTICIPANT_CAUSE_OR_CAPACITY"}'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TournamentParticipantInvariantBroken
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_admin_alerts_open{kind="INVARIANT_VIOLATION",invariant="FR_TRN_26_PARTICIPANT_CAUSE_OR_CAPACITY"}'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TournamentParticipantInvariantBroken
+        exp_alerts:
+          - exp_labels: {severity: sev1}
+            exp_annotations:
+              requirement: "FR-TRN-13, FR-TRN-26, ADR-023"
+              summary: "A tournament has an invalid participant cause or more places taken than its capacity"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_outbox_lag_seconds'
+        values: '30x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OutboxDispatchLag
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_outbox_lag_seconds'
+        values: '30.1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OutboxDispatchLag
+        exp_alerts:
+          - exp_labels: {severity: sev2}
+            exp_annotations:
+              requirement: "NFR-13"
+              summary: "An outbox event has been due for more than 30 seconds"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_outbox_dead_letters'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OutboxDeadLetter
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_outbox_dead_letters'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OutboxDeadLetter
+        exp_alerts:
+          - exp_labels: {severity: sev2}
+            exp_annotations:
+              requirement: "NFR-13"
+              summary: "An outbox event is in DEAD_LETTER"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_scheduler_lag_seconds'
+        values: '60x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DeadlineFiringLag
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_scheduler_lag_seconds'
+        values: '60.1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DeadlineFiringLag
+        exp_alerts:
+          - exp_labels: {severity: sev2}
+            exp_annotations:
+              requirement: "NFR-14"
+              summary: "A deadline job has been due for more than 60 seconds"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_scheduler_jobs_failed'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DeadlineJobFailed
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_scheduler_jobs_failed'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DeadlineJobFailed
+        exp_alerts:
+          - exp_labels: {severity: sev2}
+            exp_annotations:
+              requirement: "NFR-14"
+              summary: "A deadline job used up its attempts; restart it from Platform Admin"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="SENT"}'
+        values: '0+95x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="FAILED"}'
+        values: '0+5x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="REFUSED"}'
+        values: '0+50x70'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: SmsProviderSuccessRate
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="SENT"}'
+        values: '0+94x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="FAILED"}'
+        values: '0+6x70'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: SmsProviderSuccessRate
+        exp_alerts:
+          - exp_labels: {severity: sev2, provider: SMS}
+            exp_annotations:
+              requirement: "R8"
+              summary: "Fewer than 95 % of SMS were accepted over 15 minutes"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="SENT"}'
+        values: '0x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="FAILED"}'
+        values: '0+1x70'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: SmsProviderSuccessRate
+        exp_alerts:
+          - exp_labels: {severity: sev2, provider: SMS}
+            exp_annotations:
+              requirement: "R8"
+              summary: "Fewer than 95 % of SMS were accepted over 15 minutes"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="SENT"}'
+        values: '0x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="SMS",outcome="FAILED"}'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: SmsProviderSuccessRate
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="SENT"}'
+        values: '0+95x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="FAILED"}'
+        values: '0+5x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="REFUSED"}'
+        values: '0+50x70'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: PushProviderSuccessRate
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="SENT"}'
+        values: '0+94x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="FAILED"}'
+        values: '0+6x70'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: PushProviderSuccessRate
+        exp_alerts:
+          - exp_labels: {severity: sev2, provider: WEB_PUSH}
+            exp_annotations:
+              requirement: "R9"
+              summary: "Fewer than 95 % of pushes were accepted over 15 minutes"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="SENT"}'
+        values: '0x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="FAILED"}'
+        values: '0+1x70'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: PushProviderSuccessRate
+        exp_alerts:
+          - exp_labels: {severity: sev2, provider: WEB_PUSH}
+            exp_annotations:
+              requirement: "R9"
+              summary: "Fewer than 95 % of pushes were accepted over 15 minutes"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="SENT"}'
+        values: '0x70'
+      - series: 'e7gz_provider_requests_seconds_count{provider="WEB_PUSH",outcome="FAILED"}'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: PushProviderSuccessRate
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_emergencies_overdue'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: EmergencyAwaitingConfirmation
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_emergencies_overdue'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: EmergencyAwaitingConfirmation
+        exp_alerts:
+          - exp_labels: {severity: sev3}
+            exp_annotations:
+              requirement: "NFR-30, FR-OPS-25"
+              summary: "An emergency is past its expected end and nobody has confirmed it"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_owner_reviews_overdue'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OwnerReviewOverdue
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_owner_reviews_overdue'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OwnerReviewOverdue
+        exp_alerts:
+          - exp_labels: {severity: sev3}
+            exp_annotations:
+              requirement: "NFR-30"
+              summary: "A resource has been under owner review for more than 24 hours"
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_clock_skew_seconds{instance="api-1"}'
+        values: '0.5x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ClockSkew
+        exp_alerts: []
+  - interval: 15s
+    input_series:
+      - series: 'e7gz_clock_skew_seconds{instance="api-1"}'
+        values: '0.501x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ClockSkew
+        exp_alerts:
+          - exp_labels: {severity: sev3, instance: api-1}
+            exp_annotations:
+              requirement: "NFR-10"
+              summary: "The clock of api-1 is more than 500 ms off the database"

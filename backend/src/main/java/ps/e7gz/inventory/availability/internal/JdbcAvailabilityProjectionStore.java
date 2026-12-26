@@ -1,6 +1,9 @@
 package ps.e7gz.inventory.availability.internal;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -15,6 +18,8 @@ import org.springframework.stereotype.Component;
 import ps.e7gz.common.codes.Activity;
 import ps.e7gz.common.command.CommandContext;
 import ps.e7gz.common.money.Money;
+import ps.e7gz.common.observability.CachedRead;
+import ps.e7gz.common.observability.ReportGauges;
 import ps.e7gz.inventory.availability.api.AvailabilitySnapshots;
 import ps.e7gz.inventory.availability.api.NearestAvailabilityProjection.Row;
 
@@ -56,10 +61,23 @@ class JdbcAvailabilityProjectionStore implements AvailabilitySnapshots {
              WHERE venue_id = ANY(:venueIds) AND activity = :activity
             """;
 
+    /** How long ago the row refreshed longest ago was (arch 11 section 5.3, refresh lag); zero with no row. */
+    static final String LAG = """
+            SELECT (coalesce(extract(epoch FROM now() - min(refreshed_at)), 0) * 1000)::bigint
+              FROM inventory.venue_activity_availability
+            """;
+
     private final JdbcClient jdbc;
 
-    JdbcAvailabilityProjectionStore(DataSource appDataSource) {
+    JdbcAvailabilityProjectionStore(DataSource appDataSource, MeterRegistry registry) {
         this.jdbc = JdbcClient.create(appDataSource);
+        ReportGauges.seconds(registry, "e7gz.projection.lag", "Age of the oldest row of the projection",
+                Tags.of("projection", "nearest_availability"),
+                new CachedRead<>("projection", Duration.ofSeconds(10), this::lag));
+    }
+
+    private Duration lag() {
+        return Duration.ofMillis(jdbc.sql(LAG).query(Long.class).single());
     }
 
     @Override

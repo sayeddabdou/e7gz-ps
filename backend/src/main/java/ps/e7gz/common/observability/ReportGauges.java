@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.MultiGauge;
 import io.micrometer.core.instrument.Tags;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -41,6 +42,39 @@ public final class ReportGauges {
                 .register(registry);
     }
 
+    /** A gauge showing {@code numerator ÷ denominator} as it is (e.g. requests per customer). */
+    public static void ratio(MeterRegistry registry, String name, String description, Tags tags,
+                             Supplier<Ratio> ratio) {
+        Objects.requireNonNull(ratio, "ratio");
+        Gauge.builder(name, ratio, s -> percentValue(s.get()) / 100.0).description(description).tags(tags)
+                .strongReference(true)
+                .register(registry);
+    }
+
+    /** A gauge showing the duration the supplier returns now, in seconds. */
+    public static void seconds(MeterRegistry registry, String name, String description, Tags tags,
+                               Supplier<Duration> duration) {
+        Objects.requireNonNull(duration, "duration");
+        Gauge.builder(name, duration, s -> secondsValue(s.get())).description(description).tags(tags)
+                .baseUnit("seconds").strongReference(true).register(registry);
+    }
+
+    /** One count gauge per tag set, the whole set replaced on each {@link #replace}. */
+    public static final class CountRows {
+
+        private final MultiGauge rows;
+
+        public CountRows(MeterRegistry registry, String name, String description) {
+            this.rows = MultiGauge.builder(name).description(description).register(registry);
+        }
+
+        /** These rows and no others; a tag set missing here loses its gauge. */
+        public void replace(Map<Tags, Long> counts) {
+            rows.register(counts.entrySet().stream()
+                    .map(e -> MultiGauge.Row.of(e.getKey(), e.getValue())).toList(), true);
+        }
+    }
+
     /** One percent gauge per tag set, the whole set replaced on each {@link #replace}. */
     public static final class PercentRows {
 
@@ -61,6 +95,10 @@ public final class ReportGauges {
     private static double countValue(Supplier<Long> count) {
         Long value = count.get();
         return value == null ? Double.NaN : value;
+    }
+
+    private static double secondsValue(Duration duration) {
+        return duration == null ? Double.NaN : duration.toMillis() / 1000.0;
     }
 
     private static double percentValue(Ratio ratio) {

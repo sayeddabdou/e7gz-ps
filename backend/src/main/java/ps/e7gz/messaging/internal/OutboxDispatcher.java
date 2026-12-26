@@ -2,6 +2,7 @@ package ps.e7gz.messaging.internal;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import javax.sql.DataSource;
@@ -11,6 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ps.e7gz.common.correlation.CorrelationId;
+import ps.e7gz.common.observability.OperationalMeters;
 import ps.e7gz.messaging.api.DeadLetterAlerts;
 import ps.e7gz.messaging.api.OutboxConsumer;
 import ps.e7gz.messaging.api.OutboxEvent;
@@ -101,23 +103,38 @@ final class OutboxDispatcher {
         }
         OutboxEvent event = next.get();
         try (CorrelationId.Scope ignored = CorrelationId.open(event.correlationId())) {
+            long started = System.nanoTime();
             RuntimeException failure = deliver(event);
             int attempt = event.attempt() + 1;
+            String outcome;
             if (failure == null) {
+                outcome = "DISPATCHED";
                 store.markDispatched(jdbc, event.id());
             } else if (failure instanceof PermanentDeliveryFailure || attempt >= properties.maxAttempts()) {
+                outcome = "DEAD_LETTER";
                 String lastError = describe(failure);
                 store.markDeadLetter(jdbc, event.id(), lastError);
                 log.error("Outbox {} {} DEAD_LETTER after attempt {} (Sev-2)", event.eventType(), event.id(), attempt,
                         failure);
                 alertDeadLetter(jdbc, event, lastError);
             } else {
+                outcome = "RETRY";
                 store.markRetry(jdbc, event.id(), properties.delayAfter(attempt), describe(failure));
                 log.warn("Outbox {} {} attempt {} failed; retried in {}", event.eventType(), event.id(), attempt,
                         properties.delayAfter(attempt), failure);
             }
+            delivered(event, attempt, outcome, started);
         }
         return true;
+    }
+
+    /** One line and one count per delivery attempt (arch 11 sections 5.1 and 5.3; E7-100). */
+    private static void delivered(OutboxEvent event, int attempt, String outcome, long started) {
+        OperationalMeters.eventDelivered(outcome);
+        long millis = Duration.ofNanos(System.nanoTime() - started).toMillis();
+        log.atInfo().addKeyValue("eventType", event.eventType()).addKeyValue("eventId", event.id())
+                .addKeyValue("attempt", attempt).addKeyValue("outcome", outcome).addKeyValue("durationMs", millis)
+                .log("Outbox {} {} in {} ms", event.eventType(), outcome, millis);
     }
 
     /**

@@ -64,6 +64,7 @@ import ps.e7gz.common.correlation.CorrelationId;
 import ps.e7gz.common.error.ApiErrorCode;
 import ps.e7gz.common.error.ApiException;
 import ps.e7gz.common.security.AccessTokens;
+import ps.e7gz.common.web.CorrelationIdFilter;
 import ps.e7gz.identity.api.OwnerPasswordAttempts;
 import ps.e7gz.messaging.api.CommandAnswer;
 import ps.e7gz.messaging.api.IdempotentRequest;
@@ -1141,7 +1142,7 @@ class OpeningHoursChangeIntegrationTest extends IntegrationTest {
             body.put("ownerPassword", ownerPassword);
         }
         return mvc.perform(post(HOURS + "/commit").header("Authorization", "Bearer " + v.token)
-                .header("Idempotency-Key", key.toString()).header("X-Correlation-Id", correlationId.toString())
+                .header("Idempotency-Key", key.toString()).requestAttr(CorrelationIdFilter.ATTRIBUTE, correlationId)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
     }
 

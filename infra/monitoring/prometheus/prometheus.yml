@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # The backend's management port (E7GZ_MANAGEMENT_PORT): one target per process. Locally one process runs both
+  # profiles; a separate worker needs a port of its own, e.g. host.docker.internal:9465.
+  - job_name: e7gz-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9464"]

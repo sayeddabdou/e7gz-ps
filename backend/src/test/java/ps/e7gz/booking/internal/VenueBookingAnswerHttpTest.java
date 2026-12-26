@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import ps.e7gz.common.codes.AuthSubjectType;
 import ps.e7gz.common.correlation.CorrelationId;
+import ps.e7gz.common.web.CorrelationIdFilter;
 import ps.e7gz.common.security.AccessTokens;
 import ps.e7gz.common.web.OpenApiConfig;
 import ps.e7gz.concurrency.ConcurrentRace;
@@ -210,7 +211,7 @@ class VenueBookingAnswerHttpTest extends IntegrationTest {
 
         UUID correlationId = UUID.randomUUID();
         mvc.perform(write(venue(world), created, "accept", acceptKey, null)
-                        .header(CorrelationId.HEADER, correlationId.toString()))
+                        .requestAttr(CorrelationIdFilter.ATTRIBUTE, correlationId))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error").doesNotExist());
         mvc.perform(write(venue(world), created, "reject", rejectKey, reason("Room under maintenance")))
