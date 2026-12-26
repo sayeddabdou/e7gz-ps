@@ -47,7 +47,7 @@ class HoursChangeNotificationRuleTest {
         assertThat(cancelled(Map.of("source", "MANUAL")).isEmpty()).isTrue();
     }
 
-    /** The Manual exception is the hours change's alone: the other reasons keep their plans. */
+    /** The Manual exception is the hours change's and the Platform Admin's (E7-99): the other reasons keep their plans. */
     @Test
     void theOtherCancellationReasonsAreUnchanged() {
         assertThat(plan(Map.of("terminalReason", "CUSTOMER_CANCELLED")).sends())
@@ -57,7 +57,13 @@ class HoursChangeNotificationRuleTest {
                         new Send(Recipient.VENUE, "VENUE_BOOKING_AUTO_CANCELLED"));
         assertThat(plan(Map.of("terminalReason", "VENUE_CANCELLED_MANUAL_BOOKING", "source", "MANUAL")).isEmpty())
                 .isTrue();
-        assertThat(plan(Map.of("terminalReason", "ADMIN_CANCELLED")).isEmpty()).isTrue();
+        for (String reason : List.of("ADMIN_CANCELLED", "ADMIN_CORRECTION")) {
+            assertThat(plan(Map.of("terminalReason", reason)).sends()).as(reason).containsExactly(
+                    new Send(Recipient.CUSTOMER, "BOOKING_CANCELLED"),
+                    new Send(Recipient.CUSTOMER, "ADMIN_BOOKING_CHANGE"),
+                    new Send(Recipient.VENUE, "VENUE_BOOKING_AUTO_CANCELLED"));
+            assertThat(plan(Map.of("terminalReason", reason, "source", "MANUAL")).isEmpty()).as(reason).isTrue();
+        }
     }
 
     /** Each event is its own origin, so two cancelled bookings of one customer get two notification ids. */

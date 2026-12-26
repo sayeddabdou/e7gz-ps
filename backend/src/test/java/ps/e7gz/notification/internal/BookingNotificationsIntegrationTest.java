@@ -884,6 +884,28 @@ class BookingNotificationsIntegrationTest extends IntegrationTest {
         assertThat(venueCodes(booking)).doesNotContain("ATTENDANCE_UNCONFIRMED_COMPLETION");
     }
 
+    /**
+     * E7-99 (PO decisions 24 Dec 2026): a Platform Admin ends a checked-in session. The customer is told twice and the
+     * venue once, by its one BookingCancelled; its AttendanceResolved (ATTENDED_INTERRUPTED) is delivered and adds nothing.
+     */
+    @Test
+    void anAdminTerminatedSessionTellsTheCustomerAndTheVenueOnce() {
+        Booking booking = flows.active(Duration.ofMinutes(5));
+        attendance.checkIn(booking.venueAccountId(), booking.bookingId());
+        drain();
+        flows.adminEnds(anAdmin().create().id(), booking);
+
+        drainTwiceAndRedeliver(booking, IntegrationEvents.BOOKING_CANCELLED);
+        List<String> told = notifications(booking);
+        consumer.handle(outboxEvent(booking, IntegrationEvents.ATTENDANCE_RESOLVED));
+
+        assertMadeOnceBy(booking, IntegrationEvents.BOOKING_CANCELLED,
+                "CUSTOMER BOOKING_CANCELLED " + booking.customerId(),
+                "CUSTOMER ADMIN_BOOKING_CHANGE " + booking.customerId(),
+                "VENUE VENUE_BOOKING_AUTO_CANCELLED " + booking.venueId());
+        assertThat(notifications(booking)).containsExactlyInAnyOrderElementsOf(told);
+    }
+
     /** An ATTENDED completion has no notification here: its points notification is E7-66's (Sprint 4). */
     @Test
     void anAttendedCompletionTellsNobody() {

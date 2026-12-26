@@ -200,6 +200,12 @@ public final class IntegrationEvents {
     public static final String ATTENDANCE_RESOLVED = "AttendanceResolved";
 
     /**
+     * The {@link #ATTENDANCE_RESOLVED} payload flag, true, of an ACTIVE booking ended early (an Emergency, an Owner Review
+     * or a Platform Admin; E7-99): its {@code BookingCancelled} tells the customer, never the completion wording.
+     */
+    public static final String INTERRUPTED = "interrupted";
+
+    /**
      * {@code {bookingId, customerId, venueId, resourceId, startAt, endAt, correction, previousResult, attendanceResult,
      * bookingStatus, correctedAt}}, aggregate {@code BOOKING}: a Platform Admin changed the booking's attendance
      * (arch 03 section 13, arch 08 section 3.2; FR-ATT-11..13; E7-70). {@code correction} is {@code NO_SHOW_REVERSED}

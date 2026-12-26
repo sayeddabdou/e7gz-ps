@@ -60,7 +60,7 @@ class BookingHistoryStore {
                 .list();
     }
 
-    private static BookingHistoryEntry entry(ResultSet rs, int n) throws SQLException {
+    static BookingHistoryEntry entry(ResultSet rs, int n) throws SQLException {
         String from = rs.getString("from_status");
         String to = rs.getString("to_status");
         String reason = rs.getString("terminal_reason");

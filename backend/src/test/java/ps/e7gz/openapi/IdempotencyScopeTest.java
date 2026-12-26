@@ -147,8 +147,7 @@ class IdempotencyScopeTest {
                     "post /api/v1/customer/notifications/devices/{deviceId}/revoke",
                     "post /api/v1/venue/push-subscriptions",
                     "post /api/v1/venue/push-subscriptions/{subscriptionId}/revoke",
-                    "post /api/v1/venue/notifications/{notificationId}/read",                // E7-55
-                    "post /api/v1/admin/notifications/{notificationId}/read")),              // E7-98 (E7-99)
+                    "post /api/v1/venue/notifications/{notificationId}/read")),              // E7-55
             Map.entry("reviews, reports, blocks and moderation (E7-102: no booking, commitment, money or points; a "
                     + "repeat is REVIEW_ALREADY_EXISTS, REVIEW_REPORT_ALREADY_OPEN or the same block, a repeated "
                     + "moderation is refused, a repeated resolution answers the same Report)", List.of(

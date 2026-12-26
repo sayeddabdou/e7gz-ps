@@ -62,7 +62,7 @@ class JdbcInterruptionAttendance implements InterruptionAttendance {
         }
         // E7-78, FR-ATT-18: an early termination is protected too; its result stays the interruption model's
         protection.applyAtResolution(command, booking, result);
-        outbox.publish(command, AttendanceEvents.resolved(booking, result));
+        outbox.publish(command, AttendanceEvents.interrupted(booking, result));
         return result;
     }
 }
