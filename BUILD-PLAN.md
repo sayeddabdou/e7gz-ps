@@ -3985,6 +3985,13 @@ Carry-forward from the Sprint 0 review (do these too):
 Carry-forward from the E7-59/E7-60 review (PO decisions 19 and 20 Oct 2026, do these too):
 - An admin "restart a FAILED job" action using ScheduledJobs.rearm (technical.job_rearm), with a mandatory reason and an audit row, so a FAILED BOOKING_START or BOOKING_COMPLETE can be recovered once its data is fixed (PO decision 19 Oct 2026).
 
+PO decisions 26 Dec 2026:
+- Abuse signals use the PO's "balanced" thresholds over 30 days, per venue; they are settings (e7gz.abuse-signals.*) and only inform the admin.
+- The alert drill of this task is done locally (Docker: Prometheus, Grafana, Mailpit) and repeated on staging in E7-101; no external monitoring account now.
+- Venue detail views are counted in Prometheus only, not in the database: the one accepted exception to arch 11 §5.2.
+- The admin restart works on any FAILED job type, with a mandatory reason and an audit row.
+- No "backend is down" alert for now (arch 11 §5.4 does not list one).
+
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
 ```
@@ -4059,6 +4066,11 @@ PO decision 16 Nov 2026 (do this too):
 PO decisions 21 Nov 2026 (do these too):
 - E7GZ_LEGAL_TERMS_URL is https://<domain>/terms and E7GZ_LEGAL_PRIVACY_URL is https://<domain>/privacy, on the domain the Product Owner buys before deployment; each page shows the English and the Arabic text. E7GZ_LEGAL_TERMS_VERSION is the date the Product Owner approved the texts (PCR-013, decisions of 21 Nov 2026).
 - The load balancer, proxy and CDN must not log URL query strings for /api/v1/customer/**: discovery receives the customer's location as lat/lng parameters, and the Privacy Policy says no location history is kept (PCR-013).
+
+Carry-forward from E7-100 (PO decision 26 Dec 2026, do these too):
+- Repeat the alert drill of infra/monitoring/README.md on staging and keep the evidence.
+- Run Prometheus, Alertmanager and Grafana from infra/monitoring with real receivers for Sev-1 and Sev-2; their secrets stay in the server's environment, never in the repository.
+- Metrics and health are on the management port (E7GZ_MANAGEMENT_PORT, bound to E7GZ_MANAGEMENT_ADDRESS, 127.0.0.1 by default), never on the public one: point the liveness and readiness probes and Prometheus at it on the private network, one target per api and worker process.
 
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
