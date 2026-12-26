@@ -207,7 +207,7 @@ Frontend finishes the Sprint 7 screens on the finished API; final RTL pass; stor
 | S7-C5 | E7-110 | Platform | Launch readiness checklist (PO) | Go through the launch checklist and sign it off. | S7-E4, S7-P3 |
 | S7-C6 | E7-117 | Clients | Dashboard: revenue screen | Dashboard revenue screen: online, manual and tournament revenue by business date, with an optional activity breakdown. | S7-P0 |
 | S7-C7 | E7-129 | Clients | Deletion screens: upcoming bookings are cancelled (PCR-016) | The customer and admin deletion screens say open bookings are cancelled; the new reason ACCOUNT_DELETED gets a label. | S7-C1, S7-C2, S7-E5 |
-| S7-C8 | E7-130 | Clients | Admin: dashboard, search, bookings, no-shows, notifications, settings | Admin screens for the Sprint 7 admin routes: home dashboard, global search, global bookings with cancel / terminate / correct, no-show records, notifications, Settings page. | S7-P0, S7-P1 (to connect to the real API) |
+| S7-C8 | E7-130 | Clients | Admin: dashboard, search, bookings, no-shows, settings | Admin screens for the Sprint 7 admin routes: home dashboard, global search, global bookings with cancel / terminate / correct, no-show records, Settings page (notifications = the existing Alerts inbox). | S7-P0, S7-P1 (to connect to the real API) |
 
 ## Prompts
 
@@ -3951,6 +3951,7 @@ Read only these docs for this task:
 
 Do:
 1. Check each of the 20 admin modules against arch 09 §5 and implement the missing backend endpoints.
+2. PO decisions 24 Dec 2026: the Notifications module is the Alerts inbox (GET /admin/alerts), so the two /admin/notifications stubs are removed; no new admin alert for "Venue Onboarding Completed" or "Global Fee Updated"; when an admin cancels, terminates or corrects an Online Booking the customer gets BOOKING_CANCELLED and ADMIN_BOOKING_CHANGE and the venue gets VENUE_BOOKING_AUTO_CANCELLED; a Manual Booking notifies nobody.
 
 Done when (write these as tests first where possible):
 - A checklist of the 20 modules in the PR, all ticked.
@@ -4524,16 +4525,16 @@ Constraints: stay inside this task's module(s); do not edit docs/ or V1__baselin
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
 ```
 
-### S7-C8 (E7-130) — Admin: dashboard, search, bookings, no-shows, notifications, settings
+### S7-C8 (E7-130) — Admin: dashboard, search, bookings, no-shows, settings
 
-**What this task does:** Admin web screens for the Sprint 7 admin routes: home dashboard, global search, global bookings with cancel / terminate / correct, no-show records, admin notifications, and a Settings page.
+**What this task does:** Admin web screens for the Sprint 7 admin routes: home dashboard, global search, global bookings with cancel / terminate / correct, no-show records, and a Settings page.
 
 Lane: Clients · Depends on: S7-P0, S7-P1 (to connect to the real API)
 
 Why this task exists (PO decision 3 Dec 2026): E7-99 builds only the backend of these admin modules, and no Clients task built their screens.
 
 ```text
-Read CLAUDE.md first. You are implementing task S7-C8 — "Admin: dashboard, search, bookings, no-shows, notifications, settings" (Clients lane) of the E7GZ PS build plan.
+Read CLAUDE.md first. You are implementing task S7-C8 — "Admin: dashboard, search, bookings, no-shows, settings" (Clients lane) of the E7GZ PS build plan.
 
 Read only these docs for this task:
 - packages/api-client/SPRINT-7-CONTRACT.md (routes, PO decisions D1-D4, §2, §3)
@@ -4549,7 +4550,7 @@ Do:
 4. Global Bookings (features/bookings): GET /admin/bookings with the filters from, to, area, venue, activity, status, source and q, newest first, cursor paging; the detail GET /admin/bookings/{bookingId} shows every field of §51.6 and the full lifecycle history in order, each status and reason as a label.
 5. Booking remediation on the detail: Cancel, Terminate (ACTIVE) and Correct, as SPRINT-7-CONTRACT.md §2 describes. Each asks for a reason; Correct also asks whether a service failure is established. Send one Idempotency-Key per attempt and reuse it when retrying the same attempt. Show 409 ADMIN_ACTION_NOT_ALLOWED and the other codes through adminErrors; the server decides, the screen never states the rule itself.
 6. No-show Records (features/no-shows): GET /admin/no-shows with the filters user, venue, from and to; show reversed rows as reversed, the consecutive count, the penalty stage, what it caused (CREATE / EXTEND / none) and the ban. Reversing stays on the existing attendance screens.
-7. Admin notifications (features/notifications): GET /admin/notifications (newest first, cursor paging) and POST /admin/notifications/{notificationId}/read; each ADMIN_* code and its params become English text in the app (ADR-021). These are not the admin alerts (GET /admin/alerts).
+7. Notifications (PO decision 24 Dec 2026, E7-99): the module is the existing Alerts inbox (GET /admin/alerts). Do not build a separate notifications screen; GET /admin/notifications was removed from the API. Name the menu entry so the admin finds the alerts there.
 8. Settings (PO decision D2, no route of its own): one Settings page that groups the existing Fees, Points settings and Global rules screens; no new API call.
 
 Done when (write these as tests first where possible):
