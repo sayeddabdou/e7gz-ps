@@ -34,6 +34,7 @@ import ps.e7gz.support.reports.ReportSeed;
 class AbuseSignalsIntegrationTest extends IntegrationTest {
 
     private static final Instant NOW = Instant.parse("2060-03-20T02:30:00Z");
+    private static final Instant VERIFIED_AT = NOW.minus(Duration.ofDays(5));
 
     @Autowired DataSource appDataSource;
     @Autowired AdminAlerts alerts;
@@ -59,6 +60,9 @@ class AbuseSignalsIntegrationTest extends IntegrationTest {
     @AfterEach
     void tearDown() {
         correlation.close();
+        // Dated in 2060, they would stay the newest status changes of the Admin's Verified Players list for other tests
+        owner.sql("DELETE FROM trust.verified_player_transition WHERE occurred_at = :at")
+                .param("at", utc(VERIFIED_AT)).update();
         ownerConnection.destroy();
     }
 
@@ -275,7 +279,7 @@ class AbuseSignalsIntegrationTest extends IntegrationTest {
                                                                       occurred_at, cause)
                         VALUES (gen_random_uuid(), :user, gen_random_uuid(), 'NOT_VERIFIED', 'VERIFIED', :at,
                                 'TRUST_QUALIFICATION')""")
-                .param("user", customer).param("at", utc(NOW.minus(Duration.ofDays(5)))).update();
+                .param("user", customer).param("at", utc(VERIFIED_AT)).update();
     }
 
     /** Before the window, and with no evidence: seen by the Verified Player signal, not by the others. */
