@@ -187,12 +187,15 @@ Reviews and reporting, account deletion, admin modules, reports, observability, 
 | S7-P2 | E7-100 | Platform | Observability, alerts and abuse signals | Monitoring, alert rules and abuse signals. | S3-P2 |
 | S7-P3 | E7-101 | Platform | Deployment, backup and restore drill | Put it online (staging and production), backups and a restore test. | S0-P3, S7-P4 |
 | S7-P4 | E7-125 | Platform | Product Owner reviews and approves the Privacy Policy and Terms | The Product Owner reads the two draft texts, corrects them, has them checked, and approves the final versions before deployment. | — |
+| S7-P5 | E7-131 | Platform | Open sessions: API contract and amount rule (PCR-017) | Add the API shapes for Open sessions and for ending a manual booking, and the one rule that turns played time into an amount. | S7-P0 |
 | S7-E1 | E7-102 | Engine | Reviews, reporting and moderation | Reviews: write, edit, report, and admin moderation. | S3-E4 |
 | S7-E2 | E7-103 | Engine | Account deletion and O19 | Customer asks to delete the account; admin completes it. | S6-E3 |
 | S7-E3 | E7-104 | Engine | Reports FR-AUD-11/12 and metrics | Admin reports: why bookings end, attendance per venue. | S3-E4, S3-E7 |
 | S7-E4 | E7-105 | Engine | Load test at 10× | Load test at 10 times the expected traffic. | S1-P6, S7-P3 |
 | S7-E5 | E7-127 | Engine | Account deletion cancels open bookings (PCR-016) | When an admin completes an account deletion, the customer's open bookings are cancelled and the venue is told. | S7-E2 |
 | S7-E6 | E7-128 | Engine | Reviews: guest reads, no reason to the author | Anyone can read a venue's reviews without signing in; the author is no longer told the admin's reason. | S7-E1 |
+| S7-E7 | E7-132 | Engine | Open sessions: migration, start and end (PCR-017) | The cashier starts an Open session and ends it, or it ends itself at its limit; the cashier can also end a fixed walk-in early. The room closes and frees in the app. | S7-P5 |
+| S7-E8 | E7-133 | Engine | Open sessions: emergencies, revenue and reads (PCR-017) | An emergency during an Open session charges the time played; the amounts reach revenue, the schedule and the lists. | S7-E7 |
 
 ### Sprint 8 — Frontend catch-up and launch (17 – 28 Jan 2027)
 
@@ -204,10 +207,11 @@ Frontend finishes the Sprint 7 screens on the finished API; final RTL pass; stor
 | S7-C2 | E7-107 | Clients | Admin: moderation, deletion, reports | Admin: moderate reviews, complete deletions, report screens. | S7-P0 |
 | S7-C3 | E7-108 | Clients | Dashboard: final RTL pass and reviews view | Final Arabic pass on the dashboard and venue reviews page. | S6-C2 |
 | S7-C4 | E7-109 | Clients | Store and web release readiness | Store builds for testers (Play + TestFlight), dashboards online. | S7-P3 |
-| S7-C5 | E7-110 | Platform | Launch readiness checklist (PO) | Go through the launch checklist and sign it off. | S7-E4, S7-P3 |
+| S7-C5 | E7-110 | Platform | Launch readiness checklist (PO) | Go through the launch checklist and sign it off. | S7-E4, S7-P3, S7-C9 |
 | S7-C6 | E7-117 | Clients | Dashboard: revenue screen | Dashboard revenue screen: online, manual and tournament revenue by business date, with an optional activity breakdown. | S7-P0 |
 | S7-C7 | E7-129 | Clients | Deletion screens: upcoming bookings are cancelled (PCR-016) | The customer and admin deletion screens say open bookings are cancelled; the new reason ACCOUNT_DELETED gets a label. | S7-C1, S7-C2, S7-E5 |
 | S7-C8 | E7-130 | Clients | Admin: dashboard, search, bookings, no-shows, notifications, settings | Admin screens for the Sprint 7 admin routes: home dashboard, global search, global bookings with cancel / terminate / correct, no-show records, notifications, Settings page. | S7-P0, S7-P1 (to connect to the real API) |
+| S7-C9 | E7-134 | Clients | Dashboard: Open sessions and early end (PCR-017) | The cashier picks Open or a fixed time, sees the running time and amount, and ends the session with the final amount on screen. | S7-P5; S7-E7 and S7-E8 (to connect to the real API) |
 
 ## Prompts
 
@@ -4098,6 +4102,40 @@ Constraints: stay inside this task's module(s); do not edit docs/ or V1__baselin
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
 ```
 
+### S7-P5 (E7-131) — Open sessions: API contract and amount rule (PCR-017)
+
+**What this task does:** Add the API shapes for Open sessions and for ending a manual booking, and the one rule that turns played time into an amount.
+
+Lane: Platform · Depends on: S7-P0
+
+Why this task exists (PO decisions 27 Dec 2026, PCR-017): venues in Egypt sell "open" play (the customer plays and pays at the end for the time played), and a walk-in could only be recorded with a fixed duration. It ships before launch.
+
+```text
+Read CLAUDE.md first. You are implementing task S7-P5 — "Open sessions: API contract and amount rule (PCR-017)" (Platform lane) of the E7GZ PS build plan.
+
+Read only these docs for this task:
+- PCR-017
+- PCR-007
+- FRS F-16, FR-MAN-01 to FR-MAN-11
+- arch 09 §1.2, §4.1
+
+Do:
+1. POST /venue/bookings takes billingMode FIXED (default, today's behaviour) or OPEN. OPEN has no durationMinutes and no startAt: sending either is VALIDATION_FAILED. FIXED still requires durationMinutes. Until E7-132, OPEN answers 501 NOT_IMPLEMENTED.
+2. New stub (501) POST /venue/bookings/{bookingId}/end with a required Idempotency-Key and no Owner Password (PCR-017 items 5 and 9).
+3. New stub (501) GET /venue/resources/{resourceId}/open-limit: whether an Open session can start now, its limitAt, and why it stops there (NEXT_RESERVATION, CLOSING_TIME or OUTSIDE_HOURS), so the dashboard can warn before the start (item 3).
+4. Venue and admin booking views gain billingMode, limitAt (OPEN only) and settlement (endedAt, playedMinutes, chargedMinutes, chargedAmount, endKind STAFF / LIMIT / INTERRUPTED), null while it does not apply. nominalBookedMinutes and venuePriceTotal become nullable: null for OPEN, never 0. Add a server-computed running charge (chargedMinutes and chargedAmount as of a server instant) for an ACTIVE OPEN booking.
+5. pricing.api: one pure class next to PriceCalculator for PCR-017 part C: drop the seconds, round to the nearest 5 minutes, minimum 30, price rounded once to the nearest EGP 5 (half up), and an optional cap at the original price for a fixed booking ended early. Money is BigDecimal.
+6. Update the arch 09 §4.1 route list; pnpm api:gen; compile both web apps against the new client.
+
+Done when (write these as tests first where possible):
+- Amount rule at EGP 170/hour: 0:20 → 0:30, 85; 2:10 → 370; 2:37 → 2:35, 440; 2:37:59 → 2:35; 2:38 → 2:40, 455. A fixed booking ended early never costs more than its original price.
+- The two new routes answer 501 with their DTOs in openapi.json; a FIXED create behaves exactly as before.
+- pnpm -r build passes with the regenerated client.
+
+Constraints: stay inside this task's module(s); in docs/ edit only arch 09's route list; do not edit V1__baseline.sql; follow CLAUDE.md §5.
+Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
+```
+
 ### S7-E1 (E7-102) — Reviews, reporting and moderation
 
 **What this task does:** Reviews: write, edit, report, and admin moderation.
@@ -4276,6 +4314,83 @@ Constraints: stay inside this task's module(s); do not edit docs/ or V1__baselin
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
 ```
 
+### S7-E7 (E7-132) — Open sessions: migration, start and end (PCR-017)
+
+**What this task does:** The cashier starts an Open session and ends it, or it ends itself at its limit; the cashier can also end a fixed walk-in early. The room closes and frees in the app.
+
+Lane: Engine · Depends on: S7-P5
+
+Why this task exists (PO decisions 27 Dec 2026, PCR-017): venues in Egypt sell "open" play (the customer plays and pays at the end for the time played), and a walk-in could only be recorded with a fixed duration. It ships before launch.
+
+```text
+Read CLAUDE.md first. You are implementing task S7-E7 — "Open sessions: migration, start and end (PCR-017)" (Engine lane) of the E7GZ PS build plan.
+
+Read only these docs for this task:
+- PCR-017 (parts A, B, C)
+- PCR-007
+- Product v5.0 §17, §30
+- FRS F-16
+- arch 04 §2, §4
+- arch 05
+- arch 06 §2.3
+- arch 08 §1
+- CLAUDE.md §5 (migration safety)
+
+Do:
+1. Migration V<yyyyMMddHHmm>__open_sessions.sql. (a) booking.booking.billing_mode text, default FIXED, CHECK FIXED / OPEN; OPEN only with source MANUAL. (b) For OPEN, end_at holds the limit, and nominal_booked_minutes, venue_price_total and total_amount are NULL; for FIXED they stay required and every duration and price CHECK stays as it is. (c) A write-once table booking.manual_settlement, one row per booking: ended_at, played_minutes, charged_minutes, charged_amount, end_kind STAFF / LIMIT / INTERRUPTED, with CHECKs for 5-minute steps, the 30-minute minimum and the EGP 5 step (or the original price when the cap applies). (d) A guard: only an ACTIVE MANUAL booking may complete before end_at, and only with its settlement; an ONLINE booking still cannot (§26.3); an OPEN booking never completes without one. Grants go in the security baseline.
+2. In the same PR: the .dbm, a change-report entry, the migration-lock line, an upgrade seed, and the MigrationFilesTest check. Old rows become FIXED and keep every value. Needs PO review before merge.
+3. Every Java reader of nominal_booked_minutes and venue_price_total handles NULL in this same PR (VenueAnswerStore and VenueBookingRow first: rs.getInt turns NULL into 0, and Money.of(null) fails the whole bookings list).
+4. Start OPEN in the manual booking command, at the command instant, ACTIVE, under the same lock set as today. Limit = the earliest of the room's next active reservation, closure or maintenance, the end of the current Operating Session, or start + 6 hours when outside published hours. Less than 30 minutes before the next reservation: SLOT_NO_LONGER_AVAILABLE. The reservation is [start, limit), so ex_no_double_booking protects it unchanged. All other §30.2 conditions apply.
+5. Implement GET /venue/resources/{resourceId}/open-limit with the same limit code.
+6. POST /venue/bookings/{bookingId}/end, for an ACTIVE MANUAL booking (OPEN, or FIXED before its end): COMPLETED at the command instant, settlement written from the pricing.api rule, reservation released at the same instant, BOOKING_COMPLETE superseded, history and the manualCompleted event, attendance NOT_APPLICABLE. ONLINE, not ACTIVE, or at or after end_at: BOOKING_STATE_CHANGED (expiry wins, §17.6).
+7. BOOKING_COMPLETE on an OPEN booking at its limit: COMPLETED as of the limit, settlement with end_kind LIMIT, even when the job runs late. The booking that starts at the limit starts normally.
+8. cancel-manual keeps working on an ACTIVE OPEN booking (opened by mistake): no settlement, no revenue.
+9. If the lock set, begin_command or CommandRunner has to change, stop and ask Sayed first.
+
+Done when (write these as tests first where possible):
+- Open at 18:00 with a booking at 21:00: limit 21:00; the app offers the room neither before 21:00 nor during that booking. With no later booking: closed until closing time, and tomorrow is bookable.
+- Ending at 20:37 frees the room in customer availability and Nearest Availability, and stores 2:35 and its amount.
+- Nobody ends the session: at 21:00 it is COMPLETED with end_kind LIMIT, charged to 21:00, and the 21:00 booking becomes ACTIVE, whichever job runs first or late.
+- Cancelling the 21:00 booking leaves the limit at 21:00 (PCR-017 item 4).
+- A fixed 2-hour walk-in ended after 1 hour is charged 1 hour, and the room is free. An ONLINE booking is refused.
+- Two ends at once, or an end racing the limit: one settlement only; the same Idempotency-Key replays the response.
+- An online booking and an Open start racing for the same room: one wins, no double booking.
+- MigrationSafetyTest, MigrationFilesTest and ps.e7gz.architecture.* pass.
+
+Constraints: stay inside this task's module(s); in docs/ edit only the .dbm and the change report; do not edit V1__baseline.sql; follow CLAUDE.md §5.
+Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
+```
+
+### S7-E8 (E7-133) — Open sessions: emergencies, revenue and reads (PCR-017)
+
+**What this task does:** An emergency during an Open session charges the time played; the amounts reach revenue, the schedule and the lists.
+
+Lane: Engine · Depends on: S7-E7
+
+Why this task exists (PO decisions 27 Dec 2026, PCR-017): venues in Egypt sell "open" play (the customer plays and pays at the end for the time played), and a walk-in could only be recorded with a fixed duration. It ships before launch.
+
+```text
+Read CLAUDE.md first. You are implementing task S7-E8 — "Open sessions: emergencies, revenue and reads (PCR-017)" (Engine lane) of the E7GZ PS build plan.
+
+Read only these docs for this task:
+- PCR-017 (items 14, 15)
+- Product v5.0 §31.7, §40, §41, §43, §50.3
+
+Do:
+1. Venue Emergency Closure, Resource Emergency Outage and OWNER_REVIEW_REQUIRED on an ACTIVE OPEN booking: COMPLETED at the interruption instant with end_kind INTERRUPTED and the time played charged, instead of CANCELLED. FIXED manual and ONLINE bookings keep today's cancellation. Check the database cascade guards and the interruption record accept it.
+2. Revenue (JdbcVenueRevenue, and the Overview figures that use it): the settlement's charged amount when there is one, otherwise venue_price_total. A running OPEN booking adds nothing.
+3. Venue bookings list and detail, schedule, Overview and the admin booking reads return the PCR-017 fields and the running charge.
+4. Check the readers that assume end_at is a planned end (account disable, contact visibility, the FR-AUD-11/12 reports) against an OPEN booking; fix or cover each with a test.
+
+Done when (write these as tests first where possible):
+- An emergency after 1:30 of Open: COMPLETED, 1:30 charged and in revenue; a FIXED manual booking in the same emergency is CANCELLED and not in revenue.
+- GET /venue/revenue equals the sum of the charged amounts on their businessDate, including a session that passes midnight.
+- The bookings list, schedule and admin reads work with an OPEN booking in every state it can reach.
+
+Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
+Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
+```
+
 ### S7-C1 (E7-106) — Customer app: reviews, reporting, delete account
 
 **What this task does:** App: reviews, report a review, delete account.
@@ -4426,7 +4541,7 @@ Finish by running the checks in CLAUDE.md §4, then give me a short summary, the
 
 **What this task does:** Go through the launch checklist and sign it off.
 
-Lane: Platform · Depends on: S7-E4, S7-P3
+Lane: Platform · Depends on: S7-E4, S7-P3, S7-C9
 
 ```text
 Read CLAUDE.md first. You are implementing task S7-C5 — "Launch readiness checklist (PO)" (Platform lane) of the E7GZ PS build plan.
@@ -4456,6 +4571,9 @@ PO decisions 15 Nov 2026 (do these too):
 
 PO decisions 16 Nov 2026 (do these too):
 - Confirm the Tournament Creation Fee block (PCR-010 item 11, E7-91), the reviewer Block (PCR-014) and the deletion warning (PCR-015) are built, that E7-125 is done, and that the production Terms version is not the placeholder.
+
+PO decision 27 Dec 2026 (do this too):
+- Confirm Open sessions and the early end of a manual booking (PCR-017: E7-131, E7-132, E7-133, E7-134) are done.
 
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
 Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
@@ -4567,6 +4685,52 @@ Requirements first, prototype for the look (PO decision 2 Oct 2026):
 - Anything the prototype shows that the requirements do not define (a status, rule, timer, button or message): do not build it; list it as a question for the PO.
 - Status names, reason codes, timers and messages come only from docs/01-product and the backend's error codes, never from the prototype.
 - Platform Admin is English only (FRS §3.3).
+- In your summary, list the screens and states you built that are NOT in the prototype, so the reviewer can check them against the requirements.
+
+Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
+Finish by running the checks in CLAUDE.md §4, then give me a short summary, the files changed, and any question for the Product Owner. Do not open the PR — I will review first.
+```
+
+### S7-C9 (E7-134) — Dashboard: Open sessions and early end (PCR-017)
+
+**What this task does:** The cashier picks Open or a fixed time, sees the running time and amount, and ends the session with the final amount on screen.
+
+Lane: Clients · Depends on: S7-P5; S7-E7 and S7-E8 (to connect to the real API)
+
+Why this task exists (PO decisions 27 Dec 2026, PCR-017): venues in Egypt sell "open" play (the customer plays and pays at the end for the time played), and a walk-in could only be recorded with a fixed duration. It ships before launch.
+
+```text
+Read CLAUDE.md first. You are implementing task S7-C9 — "Dashboard: Open sessions and early end (PCR-017)" (Clients lane) of the E7GZ PS build plan.
+
+Read only these docs for this task:
+- PCR-017
+- PCR-007
+- packages/api-client/openapi.json
+- Venue Dashboard prototype
+
+Do:
+1. Build against `pnpm mock` until E7-133 is merged, then check every screen against the real API (local bootRun).
+2. Manual Booking screen: choose Open or a fixed time. Open hides the start time and the duration, and shows the limit from GET /venue/resources/{resourceId}/open-limit before the start ("Booked at 9:00, Open ends then"). Arabic label: أوبن.
+3. Today's bookings, schedule and Overview: a running Open session shows the time since its start, its limit and the running amount. The amount always comes from the API; the clock runs from server timestamps, never device time.
+4. End session (Open) and End early (fixed manual booking): a confirmation with the time and amount so far, then the final charged time and amount from the response, large enough to read to the customer. One Idempotency-Key per attempt, reused on retry.
+5. Keep Cancel separate from End, and say in its confirmation that nothing is charged or added to revenue.
+6. Changing from single to multiplayer: after ending, offer to start a new Open session on the same room (PCR-017 item 7).
+7. Booking history and detail show the type, charged time, charged amount, and whether the system ended it at its limit. Admin booking screens show the same fields (EN).
+8. The Customer App has no change: a room in an Open session is simply unavailable. Check it does not offer the room.
+
+Done when (write these as tests first where possible):
+- Start Open, see it running, end it and read the amount, in EN and in AR (RTL).
+- The limit warning shows before the start; a session the system ended is labelled so.
+- No amount or rounding is calculated in the client (test: the shown amount equals the API value).
+- pnpm --filter for each touched app: lint typecheck test build pass.
+
+Requirements first, prototype for the look (PO decision 2 Oct 2026):
+- The requirement docs in the read list decide WHAT this task must show and do. The prototype decides only HOW it looks. An approved PCR (every PCR-0xx file in docs/01-product, PCR-001 onward) overrides the FRS lines it amends.
+- Before coding, list every screen, state and action the requirements need for this task (including empty, loading, error, not-allowed/ineligible and banned states) and compare it with the prototype.
+- Anything the requirements need that the prototype does not show: build it anyway, in the same design: @e7gz/tokens, the components and layout patterns already used in this app and in the prototype. Never invent a new visual style.
+- Anything the prototype shows that the requirements do not define (a status, rule, timer, button or message): do not build it; list it as a question for the PO.
+- Status names, reason codes, timers and messages come only from docs/01-product and the backend's error codes, never from the prototype.
+- The Venue Dashboard is EN + AR (RTL); Platform Admin is English only (FRS §3.3).
 - In your summary, list the screens and states you built that are NOT in the prototype, so the reviewer can check them against the requirements.
 
 Constraints: stay inside this task's module(s); do not edit docs/ or V1__baseline.sql; follow CLAUDE.md §5.
